@@ -1,6 +1,6 @@
 {
 const KEY = 'shared-room-1', TF = 'https://cdnjs.cloudflare.com/ajax/libs/tensorflow/4.22.0/tf.min.js', TF_SUM = 'sha384-vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre';
-const MAX = 8, FILM = 7000, TEXT = 140, NAME = 16, THINGS = 200;
+const MAX = 8, FILM = 7000, TEXT = 140, NAME = 16, THINGS = 500, SHOWN = 6;
 const IDEAS = ['Le canapé', 'La lampe', 'La table', 'La télé', 'La bibliothèque', 'Un tableau', 'Une plante', 'Le frigo'];
 const KINDS = { '💬': 'un message', '❤️': 'un cœur', '🎁': 'un cadeau', '🎤': 'un défi', '👻': 'un fantôme', '🍺': 'une bière' };
 
@@ -8,14 +8,15 @@ const $ = id => document.getElementById(id), sheet = $('sheet'), video = $('vide
 const code = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
 const invited = /^#r=([a-z0-9]{16})$/.exec(location.hash)?.[1] ?? null;
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
-// me: this phone. room: only on the phone that holds the room, with its pictures. They never leave it
-let P = { me: code(10), name: '', room: null, ...read() }, stream = null, run = 0, bytes = 0, ready = null, failed = false, unsaved = false;
+// me: this phone, known to all. key: proves it, known only to the phone that holds the room. room: only on the phone that holds the room, with its pictures. They never leave it
+// waiting: left while the room was closed, sent when it opens again
+let P = { me: code(10), key: code(16), name: '', room: null, waiting: [], ...read() }, stream = null, run = 0, bytes = 0, ready = null, failed = false, unsaved = false;
 const mine = !!P.room && (!invited || invited === P.room.id), guest = invited && !mine ? invited : null;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); unsaved = false; } catch { unsaved = true; } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // What this phone knows of the shared world
-const W = { spots: [], rest: [], things: [], people: [], host: '', link: null, state: '', rev: '', total: 0, pending: [] };
+const W = { spots: [], rest: [], things: [], people: [], host: '', link: null, state: '', rev: '', total: 0 };
 
 function el(what, ...rest) {
   const [name, ...classes] = what.split('.'), node = document.createElement(name);
@@ -30,9 +31,9 @@ const progress = (done, total) => el('div.steps', ...Array.from({ length: total 
 let toast = 0;
 const say = (text, ms = 0) => { tag.textContent = text; clearTimeout(toast); if (ms) toast = setTimeout(() => { tag.textContent = ''; }, ms); };
 
-let step = 'home', given = {};
+let step = 'home', given = {}, waking = false;
 function go(next, more = {}) { run++; step = next; given = more; save(); draw(); }
-function draw() { screens[step](given); }
+function draw() { waking = false; screens[step](given); }
 
 function stage(kind) { // 'cam' with the square to aim, 'world' with what was left, or nothing for the drawing
   document.body.classList.toggle('cam', !!kind);
@@ -61,6 +62,7 @@ function wake() {
 async function awake() {
   const now = run, bar = el('i');
   let done = false;
+  waking = true;
   wake().then(() => { done = true; }, () => {});
   await wait(60);
   if (!done) {
@@ -68,6 +70,7 @@ async function awake() {
     while (now === run && !done && !failed) { bar.style.width = Math.min(97, bytes / 3760000 * 100) + '%'; await wait(150); }
   }
   if (now !== run) return false;
+  waking = false;
   if (!done) show(el('h1', 'Je n’arrive pas à me réveiller'), el('p', 'Vérifie ta connexion internet, puis réessaie.'), button('Réessayer', () => go(step, given)));
   return done;
 }
@@ -82,11 +85,13 @@ async function openCamera() {
   stream = got;
   video.srcObject = got;
   await video.play().catch(() => {});
-  lock = await navigator.wakeLock?.request('screen').catch(() => null); // the screen stays on: the phone that holds the room must not sleep
+  stayOn();
 }
-function closeCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; lock?.release().catch(() => {}); lock = null; }
+// The phone that holds the room must not fall asleep. The browser forgets this each time the page is left
+async function stayOn() { if (!document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen').catch(() => null); }
+function closeCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (stream) { closeCamera(); run++; } } else { W.link?.wake?.(); if (!video.hidden) draw(); }
+  if (document.hidden) { if (stream) { closeCamera(); run++; } } else { stayOn(); W.link?.wake?.(); if (!video.hidden || step === 'join' || waking) draw(); }
 });
 $('wake').onclick = async () => { try { await openCamera(); draw(); } catch { go('camera', { next: step, more: given, refused: true }); } };
 
@@ -160,7 +165,7 @@ function toScreen(o) { const { X, Y, f } = sizes(), d = wrap(o.az - aim.yaw); re
 function floating(onTouch) {
   const now = run, air = $('air'), begin = performance.now(), s = { id: null, last: 0, sky: null, at: null, nodes: [] };
   const fill = () => {
-    s.nodes = W.things.filter(t => t.spot === s.id).slice(-7).map(t => { const n = el('button.thing', { onclick: () => onTouch(t) }, el('b', t.kind), el('span', t.from)); n.setAttribute('aria-label', `${KINDS[t.kind]} de ${t.from}`); return n; });
+    s.nodes = W.things.filter(t => t.spot === s.id).slice(-SHOWN).reverse().map(t => { const n = el('button.thing', { onclick: () => onTouch(t) }, el('b', t.kind), el('span', t.from)); n.setAttribute('aria-label', `${KINDS[t.kind]} de ${t.from}`); return n; });
     air.replaceChildren(...s.nodes);
   };
   (function frame(at) {
@@ -171,8 +176,9 @@ function floating(onTouch) {
     s.nodes.forEach((n, i) => {
       n.style.visibility = p ? 'visible' : 'hidden';
       if (!p) return;
-      const side = i % 2 ? 1 : -1, row = Math.ceil(i / 2); // the first in the middle, the others on each side of it
-      n.style.transform = `translate(${(p.x + side * row * 84).toFixed(1)}px,${(p.y + row * 26 + Math.sin(t * 2 + i * 1.8) * 6).toFixed(1)}px)`;
+      const many = s.nodes.length, wide = Math.min(3, many - i + i % 3), half = (Math.min(3, many) - 1) * 48 + 46, { X, Y } = sizes(); // rows of three, the newest first, always inside the screen
+      const x = Math.max(half, Math.min(X - half, p.x)) + (i % 3 - (wide - 1) / 2) * 96, y = Math.max(60, Math.min(Y - (many > 3 ? 150 : 60), p.y)) + Math.floor(i / 3) * 96;
+      n.style.transform = `translate(${x.toFixed(1)}px,${(y + Math.sin(t * 2 + i * 1.8) * 6).toFixed(1)}px)`;
     });
     requestAnimationFrame(frame);
   })(begin);
@@ -193,46 +199,60 @@ function floating(onTouch) {
 const words = (x, most) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, most) : '';
 const proper = t => { // what comes from another phone is never trusted as it is
   const id = words(t?.id, 24), text = words(t?.text, TEXT), from = words(t?.from, NAME), by = words(t?.by, 24), spot = words(t?.spot, 24);
-  return id && from && by && Object.hasOwn(KINDS, t.kind) && W.spots.some(s => s.id === spot) ? { id, text, from, by, spot, kind: t.kind } : null;
+  const to = Array.isArray(t?.to) ? t.to.slice(0, 40).map(x => words(x, 24)).filter(Boolean) : []; // empty: for everyone
+  return id && from && by && Object.hasOwn(KINDS, t.kind) && W.spots.some(s => s.id === spot) ? { id, text, from, by, spot, to, kind: t.kind } : null;
 };
+const sees = (t, who) => !t.to?.length || t.by === who || t.to.includes(who);
+const nameOf = id => W.people.find(p => p.id === id)?.name ?? '?', here = () => W.people.filter(p => p.here).map(p => p.name).join(', ');
+const FULL = 'La pièce est pleine : enlève d’abord quelque chose.';
 let changed = () => {}; // what the screen does when the world changes
 function news(before) {
   for (const t of W.things) if (!before.has(t.id) && t.by !== P.me) say(`${t.from} a laissé ${KINDS[t.kind]} : ${W.spots.find(s => s.id === t.spot)?.name ?? ''}`, 5000);
   changed();
 }
 function hold() { // on the phone that has the room
-  const names = new Map(), sent = new Map(), R = P.room;
-  Object.assign(W, { spots: R.spots, rest: R.rest, things: R.things, host: P.name, rev: R.rev });
-  const people = () => { W.people = [P.name, ...new Set(names.values())]; W.link.all({ t: 'people', people: W.people }); changed(); };
-  const put = things => { const before = new Set(W.things.map(t => t.id)); W.things = R.things = things.slice(-THINGS); save(); W.link.all({ t: 'things', things: W.things }); news(before); };
+  const ids = new Map(), R = P.room, keys = R.keys ??= {}, known = R.known ??= {}; // everyone who came once, so that something can be left for someone who is out
+  known[P.me] = P.name;
+  const own = () => { W.things = R.things.filter(t => sees(t, P.me)); };
+  Object.assign(W, { spots: R.spots, rest: R.rest, host: P.name, rev: R.rev });
+  own();
+  stayOn();
+  const list = () => { const now = new Set([P.me, ...ids.values()]); W.people = Object.entries(known).map(([id, name]) => ({ id, name, here: now.has(id), holds: id === P.me })); };
+  const people = () => { list(); W.link.all({ t: 'people', people: W.people }); changed(); };
+  const give = c => W.link.send(c, { t: 'things', things: R.things.filter(t => sees(t, ids.get(c))) }); // each phone only gets what is for it
+  const put = things => { const before = new Set(W.things.map(t => t.id)); R.things = things; own(); save(); for (const c of W.link.guests) if (ids.has(c)) give(c); news(before); };
   W.link = Link.host(R.id, {
     state(s) { W.state = s; changed(); },
-    gone(c) { names.delete(c); sent.delete(c); people(); },
+    gone(c) { ids.delete(c); people(); },
     data(c, m) {
       if (m?.t === 'hello') {
-        names.set(c, words(m.name, NAME) || '?');
-        if (sent.has(c)) return;
-        sent.set(c, true);
+        const id = words(m.me, 24), key = words(m.key, 24), name = words(m.name, NAME);
+        if (ids.has(c) || !id || !key || !name || id === P.me || (!known[id] && Object.keys(known).length >= 40)) return;
+        if ((keys[id] ??= key) !== key) return; // someone else's name
+        ids.set(c, id);
+        known[id] = name;
+        save();
         W.link.send(c, { t: 'room', rev: R.rev, host: P.name, total: R.spots.length });
         if (m.rev !== R.rev) {
           for (const { id, name, views, marks, centres } of R.spots) W.link.send(c, { t: 'spot', rev: R.rev, spot: { id, name, views, marks, centres } }); // never the picture
           W.link.send(c, { t: 'rest', rev: R.rev, rest: R.rest });
         }
-        W.link.send(c, { t: 'things', things: W.things });
         people();
+        give(c);
       } else if (m?.t === 'leave') {
-        const t = proper(m.thing);
-        if (t && !W.things.some(x => x.id === t.id)) put([...W.things, t]); else W.link.send(c, { t: 'things', things: W.things });
-      } else if (m?.t === 'take') put(W.things.filter(t => !(t.id === m.id && t.by === m.by)));
+        const by = ids.get(c), t = by && proper({ ...m.thing, by, from: known[by] }); // who it is from is known here, not asked
+        const fresh = t && !R.things.some(x => x.id === t.id);
+        if (fresh && R.things.length >= THINGS) W.link.send(c, { t: 'full', id: t.id }); else if (fresh) put([...R.things, t]); else if (by) give(c);
+      } else if (m?.t === 'take' && ids.has(c)) put(R.things.filter(t => !(t.id === m.id && t.by === ids.get(c))));
     },
   });
-  W.leave = t => put([...W.things, t]);
-  W.take = t => put(W.things.filter(x => x.id !== t.id));
-  W.people = [P.name];
+  W.leave = t => { if (R.things.length >= THINGS) return false; put([...R.things, t]); return true; };
+  W.take = t => { put(R.things.filter(x => x.id !== t.id)); return true; };
+  list();
 }
 function enter() { // on the others
   let coming = null;
-  const hello = () => { if (W.state === 'open' && !coming && !W.met) { W.link.send({ t: 'hello', name: P.name, rev: W.rev }); setTimeout(hello, 1500); } };
+  const hello = () => { if (W.state === 'open' && !coming && !W.met) { W.link.send({ t: 'hello', me: P.me, key: P.key, name: P.name, rev: W.rev }); setTimeout(hello, 1500); } };
   W.link = Link.join(guest, {
     state(s) { W.state = s; if (s !== 'open') { W.met = false; coming = null; } changed(); },
     open() { hello(); },
@@ -240,21 +260,26 @@ function enter() { // on the others
       if (m?.t === 'room') {
         W.met = true; W.host = words(m.host, NAME); W.total = m.total;
         if (m.rev !== W.rev) { coming = { rev: m.rev, spots: [] }; W.got = 0; }
-        for (const t of W.pending) W.link.send({ t: 'leave', thing: t }); // written while the connection was lost
+        for (const w of P.waiting) if (w.room === guest) W.link.send({ t: 'leave', thing: w.thing });
       } else if (m?.t === 'spot' && coming) { coming.spots.push({ ...m.spot, name: words(m.spot.name, 28) }); W.got = coming.spots.length; }
       else if (m?.t === 'rest' && coming) { Object.assign(W, { spots: coming.spots, rest: m.rest, rev: coming.rev, trained: false }); coming = null; }
       else if (m?.t === 'things' && Array.isArray(m.things)) {
         const before = new Set(W.things.map(t => t.id)), first = !W.seen;
         W.things = m.things.map(proper).filter(Boolean);
-        W.pending = W.pending.filter(t => !W.things.some(x => x.id === t.id));
+        P.waiting = P.waiting.filter(w => !W.things.some(x => x.id === w.thing.id));
+        save();
         W.seen = true;
         return first ? changed() : news(before);
-      } else if (m?.t === 'people' && Array.isArray(m.people)) W.people = m.people.map(p => words(p, NAME));
+      } else if (m?.t === 'full') {
+        P.waiting = P.waiting.filter(w => w.thing.id !== m.id);
+        save();
+        say(FULL, 6000);
+      } else if (m?.t === 'people' && Array.isArray(m.people)) W.people = m.people.slice(0, 60).map(p => ({ id: words(p?.id, 24), name: words(p?.name, NAME), here: !!p?.here, holds: !!p?.holds }));
       changed();
     },
   });
-  W.leave = t => { W.pending.push(t); W.link.send({ t: 'leave', thing: t }); };
-  W.take = t => W.link.send({ t: 'take', id: t.id, by: P.me });
+  W.leave = t => { P.waiting = [...P.waiting, { room: guest, thing: t }].slice(-30); save(); W.link.send({ t: 'leave', thing: t }); return true; };
+  W.take = t => W.link.send({ t: 'take', id: t.id });
 }
 
 // ---- Screens ----
@@ -359,7 +384,7 @@ const screens = {
     qr.addData(url); qr.make(); box.innerHTML = qr.createSvgTag({ scalable: true, margin: 0 });
     const share = button('Envoyer le lien', async () => { try { if (navigator.share) await navigator.share({ title: 'Une pièce à nous', url }); else { await navigator.clipboard.writeText(url); share.textContent = 'Lien copié'; } } catch { /* closed without sending */ } }, '');
     show(el('h1', 'Invite les autres'), el('p', 'Ils scannent ce code avec leur téléphone. Garde cette page ouverte : c’est ton téléphone qui tient la pièce.'), box, who, el('div.two', share, button('Entrer dans la pièce', () => go('world'))));
-    changed = () => { who.textContent = W.state !== 'open' ? 'Je prépare l’invitation…' : W.people.length > 1 ? `Dans la pièce : ${W.people.join(', ')}` : 'Personne d’autre pour l’instant.'; };
+    changed = () => { who.textContent = W.state !== 'open' ? 'Je prépare l’invitation…' : W.link.guests.length ? `Dans la pièce : ${here()}` : 'Personne d’autre pour l’instant.'; };
     changed();
   },
   async join() {
@@ -382,48 +407,57 @@ const screens = {
     if (!stream) return show(el('h1', 'La pièce'), el('p', 'Rallume la caméra pour continuer.'));
     if (!W.trained) { train(); W.trained = true; }
     const now = run, air = floating(t => go('open', { thing: t })), who = $('who'), names = W.spots.map(s => s.name).join(', ');
-    let here = null, last = 0, painted = '';
+    let spot = null, last = 0, painted = '';
+    const waiting = k => k > 0 && el('p.soft', k > 1 ? `${k} choses partiront dès que la pièce répond.` : 'Ce que tu as laissé partira dès que la pièce répond.');
     const paint = () => {
-      const s = W.spots.find(x => x.id === here), n = W.things.filter(t => t.spot === here).length, key = `${here} ${n}`;
-      who.replaceChildren(el('span', W.state !== 'open' && !(!guest && W.people.length > 1) ? 'Connexion perdue, je réessaie…' : W.people.join(', ')));
+      const s = W.spots.find(x => x.id === spot), n = W.things.filter(t => t.spot === spot).length, late = guest ? P.waiting.filter(w => w.room === guest).length : 0, key = `${spot} ${n} ${W.things.length} ${late}`;
+      who.replaceChildren(el('span', W.state !== 'open' && (guest || !W.link.guests.length) ? 'Connexion perdue, je réessaie…' : here()));
       if (key === painted) return;
       painted = key;
-      if (s) show(el('h1', s.name), el('p', n ? 'Touche ce qui flotte pour l’ouvrir.' : 'Rien ici pour l’instant.'), button('Laisser quelque chose', () => go('leave', { spot: s.id })));
-      else show(el('h1', 'Promène-toi'), el('p', `Vise un de ces endroits : ${names}.`), W.things.length > 0 && el('p.soft', `${W.things.length} chose${W.things.length > 1 ? 's' : ''} dans la pièce.`), !guest && button('Inviter quelqu’un', () => go('invite'), 'link'), button('Détails du test', () => go('test'), 'link'));
+      if (s) show(el('h1', s.name), el('p', n ? 'Touche ce qui flotte pour l’ouvrir.' : 'Rien ici pour l’instant.'), waiting(late), button('Laisser quelque chose', () => go('leave', { spot: s.id })), n > SHOWN && button(`Voir les ${n}`, () => go('all', { spot: s.id }), ''));
+      else show(el('h1', 'Promène-toi'), el('p', `Vise un de ces endroits : ${names}.`), waiting(late), W.things.length > 0 && el('p.soft', `${W.things.length} chose${W.things.length > 1 ? 's' : ''} dans la pièce.`), !guest && button('Inviter quelqu’un', () => go('invite'), 'link'), button('Détails du test', () => go('test'), 'link'));
     };
     changed = () => { if (now !== run) return; if (!W.trained) return go('world'); air.fill(); paint(); };
     paint();
     watch(({ id, at, sure, aim: from }) => {
       if (id && at) air.see(id, at, from, sure);
-      if (sure) { here = sure; last = performance.now(); } else if (here && id !== here && performance.now() - last > 3500) here = null;
+      if (sure) { spot = sure; last = performance.now(); } else if (spot && id !== spot && performance.now() - last > 3500) spot = null;
       paint();
     });
   },
-  leave({ spot, kind = '💬', text = '' }) {
+  leave({ spot, to = [] }) {
     stage();
-    const area = el('textarea', { rows: 2, maxLength: TEXT, value: text, placeholder: 'Ton message' }), name = W.spots.find(s => s.id === spot)?.name;
+    let kind = '💬';
+    const area = el('textarea', { rows: 2, maxLength: TEXT, placeholder: 'Ton message' }), name = W.spots.find(s => s.id === spot)?.name;
     area.setAttribute('aria-label', 'Ton message');
     const kinds = Object.keys(KINDS).map(k => { const b = el('button', { onclick: () => { kind = k; sync(); } }, k); b.setAttribute('aria-label', KINDS[k]); return b; });
-    const put = button('Laisser ici', () => { W.leave({ id: code(12), spot, kind, text: words(area.value, TEXT), from: P.name, by: P.me }); go('world'); });
-    const sync = () => { kinds.forEach(b => b.setAttribute('aria-pressed', b.textContent === kind)); put.disabled = ['💬', '🎤'].includes(kind) && !area.value.trim(); area.placeholder = kind === '🎤' ? 'Ton défi : chante une chanson…' : 'Ton message'; };
+    const others = W.people.filter(p => p.id !== P.me), chosen = new Set(to), holder = others.find(p => p.holds), note = el('p.soft'), all = el('button', { onclick: () => { chosen.clear(); sync(); } }, 'Tout le monde');
+    const each = others.map(p => [p, el('button', { onclick: () => { if (!chosen.delete(p.id)) chosen.add(p.id); sync(); } }, p.name)]);
+    const put = button('Laisser ici', () => { const put = W.leave({ id: code(12), spot, kind, text: words(area.value, TEXT), from: P.name, by: P.me, to: [...chosen] }); go('world'); if (!put) say(FULL, 6000); });
+    const sync = () => { note.textContent = holder && chosen.size && !chosen.has(holder.id) ? `${holder.name} ne le verra pas à l’écran, mais son téléphone le garde : c’est lui qui tient la pièce.` : ''; kinds.forEach(b => b.setAttribute('aria-pressed', b.textContent === kind)); all.setAttribute('aria-pressed', !chosen.size); each.forEach(([p, b]) => b.setAttribute('aria-pressed', chosen.has(p.id))); put.disabled = ['💬', '🎤'].includes(kind) && !area.value.trim(); area.placeholder = kind === '🎤' ? 'Ton défi : chante une chanson…' : 'Ton message'; };
     area.oninput = sync;
-    show(el('h1', name), el('div.kinds', ...kinds), area, put, button('Retour', () => go('world'), 'link'));
+    show(el('h1', name), el('div.kinds', ...kinds), area, others.length > 0 && el('p.soft', 'Qui peut le voir ?'), others.length > 0 && el('div.chips.whom', all, ...each.map(x => x[1])), note, put, button('Retour', () => go('world'), 'link'));
     sync();
+    changed = () => {};
+  },
+  all({ spot }) {
+    stage();
+    show(el('h1', W.spots.find(s => s.id === spot)?.name), el('div.help', ...W.things.filter(t => t.spot === spot).reverse().map(t => button(`${t.kind} ${t.from}${t.text ? ' : ' + t.text.slice(0, 40) : ''}`, () => go('open', { thing: t }), ''))), button('Retour', () => go('world'), 'link'));
     changed = () => {};
   },
   open({ thing: t }) {
     stage();
     const own = t.by === P.me;
-    show(el('h1', `${t.kind} ${own ? 'De toi' : 'De ' + t.from}`), el('p.said', t.text || `${t.from} a laissé ${KINDS[t.kind]}.`), button('Répondre ici', () => go('leave', { spot: t.spot })), (own || !guest) && button('Enlever', () => { W.take(t); go('world'); }, ''), button('Retour', () => go('world'), 'link'));
+    show(el('h1', `${t.kind} ${own ? 'De toi' : 'De ' + t.from}`), el('p.said', t.text || `${t.from} a laissé ${KINDS[t.kind]}.`), t.to?.length > 0 && el('p.soft', own ? `Pour ${t.to.map(nameOf).join(', ')} seulement.` : 'Tout le monde ne le voit pas.'), button('Répondre ici', () => go('leave', { spot: t.spot, to: t.to?.length && !own ? [t.by] : [] })), (own || !guest) && button('Enlever', () => { if (W.take(t)) go('world'); else say('Connexion perdue : réessaie dans un instant.', 4000); }, ''), button('Retour', () => go('world'), 'link'));
     changed = () => {};
   },
   test() {
     stage();
-    show(el('h1', 'Détails du test'), el('p', `Un regard prend ${Math.round(speed)} millisecondes. ${W.spots.length} endroits. ${W.people.length} dans la pièce. ${aim.on ? 'Mouvement du téléphone : oui.' : 'Mouvement du téléphone : non.'}`), el('p.soft', navigator.userAgent), button('Retour', () => go('world')));
+    show(el('h1', 'Détails du test'), el('p', `Un regard prend ${Math.round(speed)} millisecondes. ${W.spots.length} endroits. ${W.people.filter(p => p.here).length} dans la pièce. ${aim.on ? 'Mouvement du téléphone : oui.' : 'Mouvement du téléphone : non.'}`), el('p.soft', navigator.userAgent), button('Retour', () => go('world')));
     changed = () => {};
   },
 };
 addEventListener('hashchange', () => location.reload());
 save();
-draw();
+if (window.Peer && window.qrcode) draw(); else { stage(); show(el('h1', 'Je n’arrive pas à me connecter'), el('p', 'Vérifie ta connexion internet, puis réessaie.'), button('Réessayer', () => location.reload())); }
 }
