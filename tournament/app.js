@@ -1,12 +1,15 @@
 {
-const KEY = 'ce-soir-1', ORDER = ['vote', 'catch', 'run'], NAME = 18, MOST = 9999;
+const KEY = 'ce-soir-1', ORDER = ['vote', 'catch', 'run', 'dive', 'zombie'], NAME = 18, MOST = 9999;
 const $ = id => document.getElementById(id), page = $('page'), toast = $('toast').firstElementChild;
 const code = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
 const words = (x, most) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, most) : '';
 const asked = new URLSearchParams(location.hash.slice(1)), invited = /^[a-z0-9]{16}$/.test(asked.get('r') ?? '') ? asked.get('r') : null;
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
-// me: this phone. best: the players of this phone, name to three scores. others: the players of the other phones, only where the ranking is held. round: goes up each time everything starts again
+// me: this phone. best: the players of this phone, name to one score per game. others: the players of the other phones, only where the ranking is held. round: goes up each time everything starts again
 const P = { me: code(10), key: '', now: '', best: {}, learnt: [], room: '', others: {}, round: 0, inside: '', ...read() };
+const none = () => ORDER.map(() => 0), full = s => ORDER.map((_, i) => +s?.[i] || 0);
+for (const n in P.best) P.best[n] = full(P.best[n]); // kept from before a game was added
+for (const r of Object.values(P.others)) r.s = full(r.s);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch { /* the page still works, it only forgets */ } };
 if (/^[\w-]{43}$/.test(asked.get('k') ?? '')) P.key = asked.get('k');
 const guest = invited && invited !== P.room ? invited : null;
@@ -31,9 +34,11 @@ async function unlock() {
   const data = new Uint8Array(await (await fetch('heads.bin')).arrayBuffer()), key = await crypto.subtle.importKey('raw', raw(P.key), 'AES-GCM', false, ['decrypt']);
   const found = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12))));
   for (const who of ['catch', 'run']) found[who].pic = await Art.sticker(found[who].pic, 460, 13);
+  found.zombie = Play.zombied(found.run.pic);
+  found.fries = await Art.sticker(Art.url('frites'));
   return found;
 }
-const title = id => ({ vote: `Votez ${pack.vote}`, catch: `Attrape ${pack.catch.name}`, run: `Cours ${pack.run.name}` })[id];
+const title = id => ({ vote: `Votez ${pack.vote}`, catch: `Attrape ${pack.catch.name}`, run: `Cours ${pack.run.name}`, dive: `Plonge ${pack.run.name}`, zombie: `Cours ${pack.run.name} zombie` })[id];
 const shown = (id, n) => `${n}${Play.GAMES[id].unit}`;
 
 // ---- The ranking. The best of each game has 100 points, the others their share ----
@@ -56,7 +61,7 @@ function hold() { // this phone keeps the ranking
     state(s) { state = s; changed(); }, gone() { here = link.guests.length + 1; tell(); changed(); },
     data(c, m) {
       here = link.guests.length + 1;
-      if (m?.t === 'scores' && m.round === P.round) for (const r of clean(m.list)) { if (r.id.startsWith(P.me)) continue; const was = P.others[r.id]?.s ?? [0, 0, 0]; P.others[r.id] = { ...r, s: r.s.map((v, i) => Math.max(v, was[i])) }; }
+      if (m?.t === 'scores' && m.round === P.round) for (const r of clean(m.list)) { if (r.id.startsWith(P.me)) continue; const was = P.others[r.id]?.s ?? none(); P.others[r.id] = { ...r, s: r.s.map((v, i) => Math.max(v, was[i])) }; }
       tell(); fresh();
     },
   });
@@ -69,7 +74,7 @@ function enter() {
     state(s) { state = s; changed(); }, open() { link.send({ t: 'hello' }); },
     data(m) {
       if (m?.t !== 'state') return;
-      if (P.inside === guest && m.round > P.round) { P.best = Object.fromEntries(Object.keys(P.best).map(n => [n, [0, 0, 0]])); say('On recommence à zéro.'); known = ''; }
+      if (P.inside === guest && m.round > P.round) { P.best = Object.fromEntries(Object.keys(P.best).map(n => [n, none()])); say('On recommence à zéro.'); known = ''; }
       const late = P.inside !== guest || m.round !== P.round, all = clean(m.all); P.inside = guest; P.round = +m.round || 0; here = +m.here || 1; heard = all;
       if (late || mine().some(r => r.s.some((v, i) => v > (all.find(q => q.id === r.id)?.s[i] ?? 0)))) share();
       fresh();
@@ -81,14 +86,14 @@ const share = () => { if (guest) link?.send({ t: 'scores', round: P.round, list:
 // ---- Screens ----
 function picture(id) {
   const c = el('canvas', { width: 220, height: 220 }), g = c.getContext('2d');
-  if (id === 'vote') { document.fonts.load('28px "Bagel Fat One"', pack.vote).catch(() => {}).then(() => { Play.envelope(g, 100, 86, 150, -.16, pack.vote); Play.envelope(g, 120, 140, 150, .1, pack.vote); }); } else if (id === 'catch') g.drawImage(pack.catch.pic, 0, 0, 220, 220); else Play.runner(g, pack.run.pic, 104, 214, 228, .9, false);
+  if (id === 'vote') { document.fonts.load('28px "Bagel Fat One"', pack.vote).catch(() => {}).then(() => { Play.envelope(g, 100, 86, 150, -.16, pack.vote); Play.envelope(g, 120, 140, 150, .1, pack.vote); }); } else if (id === 'catch') g.drawImage(pack.catch.pic, 0, 0, 220, 220); else if (id !== 'dive') Play.runner(g, id === 'run' ? pack.run.pic : pack.zombie, id === 'run' ? 104 : 84, 214, 228, .9, false, id === 'zombie'); else Play.diver(g, pack.run.pic, 138, 100, 116, 1.3, -.32);
   c.setAttribute('aria-hidden', 'true');
   return c;
 }
 function board(most = 20) {
   const box = el('div', { id: 'rank' }), list = rows();
   if (!list.length) return el('p', 'Personne n’a encore joué. La place est libre.');
-  box.append(el('h2', 'Classement'), el('ol', ...list.slice(0, most).map((r, i) => el(r.id === `${P.me}:${P.now}` ? 'li.mine' : 'li', el('b', String(i + 1)), el('span', el('strong', r.name), el('small', ORDER.map((id, k) => `${title(id)} ${r.s[k] ? shown(id, r.s[k]) : '–'}`).join(' · '))), el('b', String(r.points))))));
+  box.append(el('h2', 'Classement'), el('ol', ...list.slice(0, most).map((r, i) => el(r.id === `${P.me}:${P.now}` ? 'li.mine' : 'li', el('b', String(i + 1)), el('span', el('strong', r.name), el('small', ORDER.map((id, k) => r.s[k] && `${title(id)} ${shown(id, r.s[k])}`).filter(Boolean).join(' · '))), el('b', String(r.points))))));
   return box;
 }
 const door = () => { if (!guest) return P.room && state !== 'open' ? 'Je rouvre le classement…' : ''; return state === 'open' ? '' : { absent: 'Le téléphone qui tient le classement doit garder la page ouverte. Tu peux jouer, ton score partira après.', slow: 'Ça ne passe pas. Mets un des deux téléphones en 4G. Tu peux jouer, ton score partira après.' }[state] ?? 'Je cherche le classement… Tu peux déjà jouer.'; };
@@ -113,8 +118,8 @@ async function play(id) { // the touch comes first: an iPhone wants it for the c
 
 const screens = {
   who() { // who has the phone in hand
-    const name = el('input', { type: 'text', id: 'name', maxLength: NAME, autocomplete: 'off', placeholder: 'Ton prénom' }), list = Object.keys(P.best), take = n => { P.now = n; P.best[n] ??= [0, 0, 0]; go('home'); };
-    return [el('h1.mid', 'Game Tournament'), el('p', 'Trois jeux, un seul classement.'), list.length > 0 && el('div.chips', ...list.map(n => button(n, () => take(n)))), el('label', list.length ? 'Quelqu’un d’autre' : 'Qui joue ?', name),
+    const name = el('input', { type: 'text', id: 'name', maxLength: NAME, autocomplete: 'off', placeholder: 'Ton prénom' }), list = Object.keys(P.best), take = n => { P.now = n; P.best[n] ??= none(); go('home'); };
+    return [el('h1.mid', 'Game Tournament'), el('p', `${ORDER.length} jeux, un seul classement.`), list.length > 0 && el('div.chips', ...list.map(n => button(n, () => take(n)))), el('label', list.length ? 'Quelqu’un d’autre' : 'Qui joue ?', name),
       button('C’est parti', () => { const n = words(name.value, NAME); if (!n) return say('Écris ton prénom.'); take(list.find(o => o.toLowerCase() === n.toLowerCase()) ?? n); }, 'go'), P.now && el('div.foot', button('Retour', () => go('home'), 'link'))];
   },
   home() {
@@ -122,19 +127,19 @@ const screens = {
     const line = el('p.small'), list = el('div', { style: 'display:contents' }), game = id => { const best = el('small'); return { id, best, node: el('button', { onclick: () => play(id) }, picture(id), el('span', el('strong', title(id)), best)) }; }, games = ORDER.map(game);
     changed = () => { line.textContent = door(); line.hidden = !line.textContent; games.forEach(({ id, best }, i) => { const b = leader(i), me = P.best[P.now][i]; best.textContent = b ? `Record : ${shown(id, b.s[i])}, ${b.name}${me && b.id !== `${P.me}:${P.now}` ? `. Toi : ${shown(id, me)}` : ''}` : 'Pas encore de record'; }); list.replaceChildren(board()); };
     return [el('div.with', el('h1.mid', `À toi, ${P.now}`), button('Changer', () => go('who'))), el('div.games', ...games.map(x => x.node)), line, button('Ajouter un téléphone', () => { if (!guest && !P.room) { P.room = code(16); hold(); } go('invite'); }), list,
-      el('div.foot', !guest && button('Remettre à zéro', () => { if (!confirm('Effacer tous les scores ?')) return; P.others = {}; P.best = Object.fromEntries(Object.keys(P.best).map(n => [n, [0, 0, 0]])); P.round++; known = ''; share(); go('home'); }, 'link')), el('p.small', `Version ${window.VERSION}`)];
+      el('div.foot', !guest && button('Remettre à zéro', () => { if (!confirm('Effacer tous les scores ?')) return; P.others = {}; P.best = Object.fromEntries(Object.keys(P.best).map(n => [n, none()])); P.round++; known = ''; share(); go('home'); }, 'link')), el('p.small', `Version ${window.VERSION}`)];
   },
   result({ id, score, best, better }) {
     const list = el('div', { style: 'display:contents' });
     changed = () => list.replaceChildren(board());
-    return [el('h1', shown(id, score)), el('p', best ? 'Nouveau record !' : better ? 'Ton meilleur score.' : `Ton meilleur score reste ${shown(id, P.best[P.now][ORDER.indexOf(id)])}.`), button('Encore', () => play(id), 'go'), button('Passe le téléphone', () => go('who')), button('Les trois jeux', () => go('home')), list];
+    return [el('h1', shown(id, score)), el('p', best ? 'Nouveau record !' : better ? 'Ton meilleur score.' : `Ton meilleur score reste ${shown(id, P.best[P.now][ORDER.indexOf(id)])}.`), button('Encore', () => play(id), 'go'), button('Passe le téléphone', () => go('who')), button('Les jeux', () => go('home')), list];
   },
   invite() {
     const url = `${location.origin}${location.pathname}#k=${P.key}&r=${guest ?? P.room}`, q = qrcode(0, 'L'), who = el('p');
     q.addData(url); q.make();
     changed = () => { who.textContent = state !== 'open' ? 'Je prépare l’invitation…' : here > 1 ? `${here} téléphones ensemble.` : 'Aucun autre téléphone pour l’instant.'; };
     return [el('h1.mid', 'Scanne pour jouer'), el('div', { id: 'qr', innerHTML: q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) }), who, button('Envoyer le lien', async () => { try { if (navigator.share) await navigator.share({ url, title: 'Game Tournament' }); else { await navigator.clipboard.writeText(url); say('Lien copié'); } } catch { /* closed without sending */ } }),
-      button('Les trois jeux', () => go('home'), 'go'), !guest && el('p.small', 'Garde cette page ouverte : ton téléphone tient le classement.')];
+      button('Les jeux', () => go('home'), 'go'), !guest && el('p.small', 'Garde cette page ouverte : ton téléphone tient le classement.')];
   },
 };
 
