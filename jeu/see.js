@@ -3,7 +3,7 @@
 const See = (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0', SIZES = { wasm: 13793926, face: 3758596, cut: 249537 };
   const SIZE = 300, MOUTH = .76, FACE = .56;
-  const face = { on: false, x: .5, y: .5, w: .3, tilt: 0, open: 0, at: 0 };
+  const face = { on: false, x: .5, y: .5, w: .3, tilt: 0, turn: 0, open: 0, at: 0 };
   let ready = null, marker = null, cutter = null, lib = null, files = null, got = 0, turn = 0;
 
   async function fetched(url, whole) {
@@ -27,8 +27,8 @@ const See = (() => {
   // Where things are in one picture, from 0 to 1. The picture is turned like a mirror
   function read(points, w, h) {
     const p = i => ({ x: (1 - points[i].x) * w, y: points[i].y * h }), left = p(454), right = p(234), top = p(10), chin = p(152), wide = Math.hypot(left.x - right.x, left.y - right.y), high = Math.hypot(chin.x - top.x, chin.y - top.y);
-    const [a, b] = left.x < right.x ? [left, right] : [right, left], up = p(13), low = p(14);
-    return { x: (a.x + b.x) / 2 / w, y: (top.y + chin.y) / 2 / h, w: Math.max(wide, high * .72) / w, tilt: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, open: Math.hypot(low.x - up.x, low.y - up.y) / high };
+    const [a, b] = left.x < right.x ? [left, right] : [right, left], up = p(13), low = p(14), nose = p(1);
+    return { x: (a.x + b.x) / 2 / w, y: (top.y + chin.y) / 2 / h, w: Math.max(wide, high * .72) / w, tilt: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, turn: (nose.x - (a.x + b.x) / 2) / wide, open: Math.hypot(low.x - up.x, low.y - up.y) / high };
   }
   async function start(video) {
     const now = ++turn;

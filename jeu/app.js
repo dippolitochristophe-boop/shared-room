@@ -11,7 +11,8 @@ const words = (x, most) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim()
 const invited = /^#r=([a-z0-9]{16})$/.exec(location.hash)?.[1] ?? null;
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
 // me: this phone, known to all. key: proves it. room: the evening, only on the phone that opened it
-const P = { me: code(10), key: code(16), name: '', room: null, best: {}, learnt: false, maker: false, ...read() };
+const P = { me: code(10), key: code(16), name: '', room: null, best: {}, maker: false, ...read() };
+if ('learnt' in P) { delete P.learnt; P.best = {}; } // the points were counted in another way before the 31st of December
 if (location.hash === '#atelier') P.maker = true; // the maker of games: only for whoever knows this address
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch { say('Ton téléphone refuse de garder la partie. Ne ferme pas cette page.', 5000); } };
 const guest = invited && invited !== P.room?.id ? invited : null;
@@ -177,16 +178,14 @@ const inside = () => !!P.room || !!guest;
 async function attempt(game, mode, more = {}) { // the touch comes first: an iPhone wants it for the camera and the movement
   const now = ++run;
   changed = () => {};
-  const front = !!Games.MOVES[game.move].front, camera = await Play.open(front);
+  const camera = await Play.open();
   if (now !== run) return;
-  if (!camera && front) { say('Sans la caméra, je ne te vois pas danser. Autorise-la, puis réessaie.', 5000); return go(step, given); }
-  if (!camera) say('Sans caméra, tu joues sur un fond uni.', 3000);
+  if (!camera) { say('Tu joues avec ta tête : j’ai besoin de la caméra. Autorise-la, puis réessaie.', 6000); return go(step, given); }
   const real = mode === 'real';
   let begun = false;
-  const score = await Play.run(game, { first: !P.learnt, goal: real ? () => melted(W.champ) : null, onScore: s => real && W.act({ t: 'live', score: s }), onStart: () => { begun = true; if (real) { W.result = null; W.act({ t: 'start' }); } } });
+  const score = await Play.run(game, { goal: real ? () => melted(W.champ) : null, onScore: s => real && W.act({ t: 'live', score: s }), onStart: () => { begun = true; if (real) { W.result = null; W.act({ t: 'start' }); } } });
   if (now !== run) return;
   if (score === null) { if (real && begun) W.act({ t: 'quit' }); return go(more.back ?? (inside() ? 'throne' : 'home'), more.given); }
-  if (front) P.learnt = true;
   const id = Games.title(game), record = !(P.best[id] >= score);
   if (record) P.best = { ...Object.fromEntries(Object.entries(P.best).slice(-40)), [id]: score };
   if (mode === 'example') return go('publish', { ...more.given, back: more.back, game, score });
@@ -201,17 +200,17 @@ const screens = {
     theme(guest ? W.theme : P.room?.theme);
     const name = el('input', { type: 'text', id: 'name', maxLength: NAME, value: P.name || nick(), autocomplete: 'off' });
     const as = next => () => { P.name = words(name.value, NAME) || nick(); next(); };
-    show(el('div.poster', el('h1', 'Un jeu idiot'), crown()), el('p', 'Danse avec ta tête. Le meilleur prend la couronne, et tout le bar danse avec lui.'),
+    show(el('div.poster', el('h1', 'Un jeu idiot'), crown()), el('p', 'Tu joues avec ta tête, devant l’écran. Le meilleur prend la couronne, et tout le bar joue avec sa tête à lui.'),
       el('div.with', el('label', 'Ton nom ce soir', name), button('Un autre', () => { name.value = nick(); })),
       guest ? button('Entrer', as(() => { enter(); go('throne'); }), 'go') : button(P.room ? 'Rouvrir la partie' : 'Ouvrir une partie', as(() => { if (P.room) { hold(); go('throne'); } else go('open'); }), 'go'),
-      button('Danser tout seul', as(() => attempt(Games.HOUSE[0], 'train'))),
-      el('div.foot', button('Les autres jeux', as(() => go('train')), 'link'), P.room && !guest && button('Tout effacer', () => { if (confirm('Effacer cette partie et son classement ?')) { P.room = null; go('home'); } }, 'link')));
+      button('Essayer les jeux', as(() => go('train'))),
+      el('div.foot', P.room && !guest && button('Tout effacer', () => { if (confirm('Effacer cette partie et son classement ?')) { P.room = null; go('home'); } }, 'link')));
   },
   train() { // alone, for nothing
-    show(el('h1.mid', 'Lequel ?'), el('div.cards', ...Games.HOUSE.map(g => el('button', { onclick: () => attempt(g, 'train') }, hero(g), Games.title(g)))), el('div.foot', button('Retour', () => go('home'), 'link')));
+    show(el('h1.mid', 'Lequel ?'), el('p', 'Tout se joue avec ta tête. Tu ne touches jamais l’écran.'), el('div.cards', ...Games.HOUSE.map(g => el('button', { onclick: () => attempt(g, 'train') }, hero(g), Games.title(g), el('small', Games.MOVES[g.move].name)))), el('div.foot', button('Retour', () => go('home'), 'link')));
   },
   trained({ game, score, record }) {
-    show(el('h1', Games.shown(game.move, score)), el('p', record ? 'Ton meilleur score.' : `Ton meilleur : ${Games.shown(game.move, P.best[Games.title(game)])}.`), hero(game), button('Encore', () => attempt(game, 'train'), 'go'), button('Un autre jeu', () => go('train')), el('div.foot', button('Accueil', () => go('home'), 'link')));
+    show(el('h1', Games.shown(game.move, score)), el('p', Games.MOVES[game.move].count[Math.floor(score) > 1 ? 1 : 0]), el('p', record ? 'C’est ton meilleur score.' : `Ton meilleur : ${Games.shown(game.move, P.best[Games.title(game)])}.`), hero(game), button('Encore', () => attempt(game, 'train'), 'go'), button('Un autre jeu', () => go('train')), el('div.foot', button('Accueil', () => go('home'), 'link')));
   },
   open({ place = '', color = 'moutarde', game = Games.HOUSE[0] } = {}) {
     theme(color);
@@ -267,13 +266,13 @@ const screens = {
     if (!r) return show(el('h1.mid', 'Pas de réponse'), el('p', 'Ton score n’est pas arrivé. Vérifie ta connexion.'), back);
     if (r.kind === 'stale') return show(el('h1.mid', 'Le jeu a changé pendant que tu jouais'), button('Voir le nouveau', () => go('throne'), 'go'));
     if (r.kind === 'kept') return show(el('h1', Games.shown(m, r.score)), el('p', 'Ton score remonte. Tu gardes la couronne.'), button('Voir la partie', () => go('throne'), 'go'));
-    if (r.kind === 'won') { Play.noise('win'); return show(el('div.poster', el('h1', 'À toi la couronne'), crown()), el('p', `${Games.shown(m, r.score)}. Il fallait ${Games.shown(m, r.need)}. Maintenant, mets ta tête à sa place : c’est toi que les autres vont devoir ${{ danser: 'suivre', fuir: 'fuir', frotter: 'frotter', caresser: 'caresser', porter: 'porter' }[m]}.`), button('Mets ta tête', () => go('face', { then: 'king' }), 'go'), button('Laisser une moquerie', () => go('taunt')), el('div.foot', button('Garder ce jeu', () => go('throne'), 'link'))); }
+    if (r.kind === 'won') { Play.noise('win'); return show(el('div.poster', el('h1', 'À toi la couronne'), crown()), el('p', `${Games.shown(m, r.score)}. Il fallait ${Games.shown(m, r.need)}. Maintenant, mets ta tête à sa place : c’est toi que les autres vont devoir ${{ danser: 'suivre', fuir: 'fuir', frotter: 'frotter', caresser: 'bercer', porter: 'porter' }[m]}.`), button('Mets ta tête', () => go('face', { then: 'king' }), 'go'), button('Laisser une moquerie', () => go('taunt')), el('div.foot', button('Garder ce jeu', () => go('throne'), 'link'))); }
     Play.noise('lose');
     setTimeout(() => Play.speak(W.taunt.voice), 1100);
     show(el('h1', Games.shown(m, r.score)), el('p', `Il fallait ${Games.shown(m, r.need)}. ${W.champ.name} garde la couronne.`), W.taunt.text ? el('div.live', el('h2', `« ${W.taunt.text} »`), el('p', W.champ.name)) : null, W.taunt.voice ? button('Réécouter', () => Play.speak(W.taunt.voice)) : null, button('Revanche', () => attempt(W.game, 'real'), 'go'), back);
   },
   pick() { // the champion chooses what everybody plays, and plays it first
-    show(el('h1.mid', 'À quoi joue le bar ?'), el('p', 'Tu joues en premier. Ton score sera celui à battre.'), el('div.cards', ...Games.HOUSE.map(g => el('button', { onclick: () => attempt(g, 'example', { back: 'pick' }) }, hero(g), Games.title(g)))), P.maker && button('Inventer un jeu', () => go('make', { then: 'throne' })), el('div.foot', button('Retour', () => go('throne'), 'link')));
+    show(el('h1.mid', 'À quoi joue le bar ?'), el('p', 'Tu joues en premier. Ton score sera celui à battre.'), el('div.cards', ...Games.HOUSE.map(g => el('button', { onclick: () => attempt(g, 'example', { back: 'pick' }) }, hero(g), Games.title(g), el('small', Games.MOVES[g.move].name)))), P.maker && button('Inventer un jeu', () => go('make', { then: 'throne' })), el('div.foot', button('Retour', () => go('throne'), 'link')));
   },
   // Making a game: a movement, words, a picture
   make({ then, from, move }) {
