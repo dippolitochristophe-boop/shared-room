@@ -28,7 +28,7 @@ function go(next, more = {}) { run++; step = next; given = more; changed = () =>
 // ---- The faces: a file that only the key of the link can open ----
 async function unlock() {
   const raw = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-  const data = new Uint8Array(await (await fetch('ce-soir.bin')).arrayBuffer()), key = await crypto.subtle.importKey('raw', raw(P.key), 'AES-GCM', false, ['decrypt']);
+  const data = new Uint8Array(await (await fetch('heads.bin')).arrayBuffer()), key = await crypto.subtle.importKey('raw', raw(P.key), 'AES-GCM', false, ['decrypt']);
   const found = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12))));
   for (const who of ['catch', 'run']) found[who].pic = await Art.sticker(found[who].pic, 460, 13);
   return found;
@@ -114,26 +114,26 @@ async function play(id) { // the touch comes first: an iPhone wants it for the c
 const screens = {
   who() { // who has the phone in hand
     const name = el('input', { type: 'text', id: 'name', maxLength: NAME, autocomplete: 'off', placeholder: 'Ton prénom' }), list = Object.keys(P.best), take = n => { P.now = n; P.best[n] ??= [0, 0, 0]; go('home'); };
-    return [el('h1.mid', 'Qui joue ?'), list.length > 0 && el('div.chips', ...list.map(n => button(n, () => take(n)))), el('label', list.length ? 'Quelqu’un d’autre' : 'Ton prénom', name),
+    return [el('h1.mid', 'Game Tournament'), el('p', 'Trois jeux, un seul classement.'), list.length > 0 && el('div.chips', ...list.map(n => button(n, () => take(n)))), el('label', list.length ? 'Quelqu’un d’autre' : 'Qui joue ?', name),
       button('C’est parti', () => { const n = words(name.value, NAME); if (!n) return say('Écris ton prénom.'); take(list.find(o => o.toLowerCase() === n.toLowerCase()) ?? n); }, 'go'), P.now && el('div.foot', button('Retour', () => go('home'), 'link'))];
   },
   home() {
     if (!P.now) return screens.who();
     const line = el('p.small'), list = el('div', { style: 'display:contents' }), game = id => { const best = el('small'); return { id, best, node: el('button', { onclick: () => play(id) }, picture(id), el('span', el('strong', title(id)), best)) }; }, games = ORDER.map(game);
     changed = () => { line.textContent = door(); line.hidden = !line.textContent; games.forEach(({ id, best }, i) => { const b = leader(i), me = P.best[P.now][i]; best.textContent = b ? `Record : ${shown(id, b.s[i])}, ${b.name}${me && b.id !== `${P.me}:${P.now}` ? `. Toi : ${shown(id, me)}` : ''}` : 'Pas encore de record'; }); list.replaceChildren(board()); };
-    return [el('div.with', el('h1.mid', `À toi, ${P.now}`), button('Changer', () => go('who'))), el('div.games', ...games.map(x => x.node)), line, list,
-      el('div.foot', button('Ajouter un téléphone', () => { if (!guest && !P.room) { P.room = code(16); hold(); } go('invite'); }, 'link'), !guest && button('Remettre à zéro', () => { if (!confirm('Effacer tous les scores de la soirée ?')) return; P.others = {}; P.best = Object.fromEntries(Object.keys(P.best).map(n => [n, [0, 0, 0]])); P.round++; known = ''; share(); go('home'); }, 'link')), el('p.small', `Version ${window.VERSION}`)];
+    return [el('div.with', el('h1.mid', `À toi, ${P.now}`), button('Changer', () => go('who'))), el('div.games', ...games.map(x => x.node)), line, button('Ajouter un téléphone', () => { if (!guest && !P.room) { P.room = code(16); hold(); } go('invite'); }), list,
+      el('div.foot', !guest && button('Remettre à zéro', () => { if (!confirm('Effacer tous les scores ?')) return; P.others = {}; P.best = Object.fromEntries(Object.keys(P.best).map(n => [n, [0, 0, 0]])); P.round++; known = ''; share(); go('home'); }, 'link')), el('p.small', `Version ${window.VERSION}`)];
   },
   result({ id, score, best, better }) {
     const list = el('div', { style: 'display:contents' });
     changed = () => list.replaceChildren(board());
-    return [el('h1', shown(id, score)), el('p', best ? 'Record de la soirée !' : better ? 'Ton meilleur score.' : `Ton meilleur score reste ${shown(id, P.best[P.now][ORDER.indexOf(id)])}.`), button('Encore', () => play(id), 'go'), button('Passe le téléphone', () => go('who')), button('Les trois jeux', () => go('home')), list];
+    return [el('h1', shown(id, score)), el('p', best ? 'Nouveau record !' : better ? 'Ton meilleur score.' : `Ton meilleur score reste ${shown(id, P.best[P.now][ORDER.indexOf(id)])}.`), button('Encore', () => play(id), 'go'), button('Passe le téléphone', () => go('who')), button('Les trois jeux', () => go('home')), list];
   },
   invite() {
     const url = `${location.origin}${location.pathname}#k=${P.key}&r=${guest ?? P.room}`, q = qrcode(0, 'L'), who = el('p');
     q.addData(url); q.make();
     changed = () => { who.textContent = state !== 'open' ? 'Je prépare l’invitation…' : here > 1 ? `${here} téléphones ensemble.` : 'Aucun autre téléphone pour l’instant.'; };
-    return [el('h1.mid', 'Scanne pour jouer'), el('div', { id: 'qr', innerHTML: q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) }), who, button('Envoyer le lien', async () => { try { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); say('Lien copié'); } } catch { /* closed without sending */ } }),
+    return [el('h1.mid', 'Scanne pour jouer'), el('div', { id: 'qr', innerHTML: q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) }), who, button('Envoyer le lien', async () => { try { if (navigator.share) await navigator.share({ url, title: 'Game Tournament' }); else { await navigator.clipboard.writeText(url); say('Lien copié'); } } catch { /* closed without sending */ } }),
       button('Les trois jeux', () => go('home'), 'go'), !guest && el('p.small', 'Garde cette page ouverte : ton téléphone tient le classement.')];
   },
 };

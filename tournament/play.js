@@ -6,7 +6,7 @@ const Play = (() => {
   const GAMES = {
     vote: { hand: true, top: 0, how: 'Ferme la main sur une enveloppe. Ouvre-la au-dessus de l’urne.', unit: '', count: ['vote', 'votes'] },
     catch: { hand: true, top: 0, how: 'Ferme la main sur sa tête. Une prise te rend du temps, un raté t’en prend.', unit: '', count: ['prise', 'prises'] },
-    run: { hand: false, top: .52, how: 'Ouvre la bouche : il saute. Plus longtemps, il saute plus haut.', unit: ' m', count: ['mètre', 'mètres'] },
+    run: { hand: false, top: .52, how: 'Ouvre la bouche : il saute. Plus longtemps, il saute plus haut.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
   };
   let engine = null, top = 0, stream = null, sound = null, turn = 0, closing = 0;
 
