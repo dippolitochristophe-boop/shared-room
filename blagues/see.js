@@ -1,8 +1,8 @@
 // Sees a head (where it is, how it leans, an open mouth, a kiss) or a hand (where it is, open or closed) in the camera picture. Not who it is. Nothing leaves the phone.
-// Also turns every face of a photo into a cartoon head, always cut the same way: mouth at MOUTH of the height, so that it can sing
+// Also cuts every head out of a photo, always the same way: mouth at MOUTH of the height, so that it can sing
 const See = (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0', SIZES = { wasm: 13793926, face: 3758596, hand: 7819105, cut: 249537 };
-  const SIZE = 300, MOUTH = .76, FACE = .56;
+  const SIZE = 420, MOUTH = .76, FACE = .56;
   const face = { on: false, x: .5, y: .5, w: .3, tilt: 0, turn: 0, open: 0, kiss: 0, lips: .4, at: 0 }, hand = { on: false, x: .5, y: .5, w: .3, tilt: 0, turn: 0, open: 1, at: 0 };
   let base = null, faces = null, hands = null, marker = null, palm = null, cutter = null, lib = null, files = null, got = 0, all = 1, turn = 0;
 
@@ -63,7 +63,7 @@ const See = (() => {
   }
   const stop = () => { turn++; face.on = hand.on = false; };
 
-  // ---- Photo to cartoon ----
+  // ---- Photo to heads ----
   function blur(x, n, r) { // three quick averages: close to a soft blur
     let a = Float32Array.from(x), b = new Float32Array(n * n);
     for (let k = 0; k < 4; k++) { // along the lines, then turned over
@@ -72,22 +72,8 @@ const See = (() => {
     }
     return a;
   }
-  function flat(d, n, r) { // each point takes the colour of the calmest corner around it: large flat areas, clean edges
-    const out = new Float32Array(n * n * 3), at = (x, y) => (Math.max(0, Math.min(n - 1, y)) * n + Math.max(0, Math.min(n - 1, x))) * 4;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      let best = Infinity, c = [0, 0, 0];
-      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        let R = 0, G = 0, B = 0, L = 0, L2 = 0, k = 0;
-        for (let j = 0; j <= r; j++) for (let i = 0; i <= r; i++) { const p = at(x + i * sx, y + j * sy), l = d[p] * .3 + d[p + 1] * .59 + d[p + 2] * .11; R += d[p]; G += d[p + 1]; B += d[p + 2]; L += l; L2 += l * l; k++; }
-        const v = L2 / k - (L / k) ** 2;
-        if (v < best) { best = v; c = [R / k, G / k, B / k]; }
-      }
-      out.set(c, (y * n + x) * 3);
-    }
-    return out;
-  }
-  // image: a canvas. Gives the cartoon heads on nothing, from left to right, none if there is no face
-  async function cartoons(image, most = 12) {
+  // image: a canvas. Gives the heads on nothing, from left to right, none if there is no face
+  async function cut(image, most = 12) {
     await load();
     stop();
     await marker.setOptions({ runningMode: 'IMAGE', numFaces: most });
@@ -130,26 +116,18 @@ const See = (() => {
     }
     const keep = new Float32Array(SIZE * SIZE), todo = [Math.round(here[1]) * SIZE + Math.round(here[0])]; // only what holds to the face: no lost piece around it
     while (todo.length) { const i = todo.pop(); if (!soft[i] || keep[i]) continue; keep[i] = 1; if (i % SIZE) todo.push(i - 1); if (i % SIZE < SIZE - 1) todo.push(i + 1); todo.push(i - SIZE, i + SIZE); }
-    const shape = blur(keep, SIZE, 3), d = g.getImageData(0, 0, SIZE, SIZE), colour = flat(d.data, SIZE, 4), light = new Float32Array(SIZE * SIZE);
-    // same light for every photo: the darkest becomes dark, the brightest bright
-    const seen = [];
-    for (let i = 0; i < light.length; i++) { light[i] = colour[i * 3] * .3 + colour[i * 3 + 1] * .59 + colour[i * 3 + 2] * .11; if (soft[i] && i % 7 === 0) seen.push(light[i]); }
-    seen.sort((a, b) => a - b);
-    const lo = seen[Math.floor(seen.length * .03)], hi = seen[Math.floor(seen.length * .97)], span = Math.max(40, hi - lo), near = blur(light, SIZE, 1), far = blur(light, SIZE, 3);
-    for (let i = 0; i < light.length; i++) {
-      const l = Math.max(0, Math.min(1, (light[i] - lo) / span)), level = l * 4, step = (Math.floor(level) + 1 / (1 + Math.exp(-14 * (level % 1 - .5)))) / 4, want = 38 + step * 205, k2 = want / Math.max(12, light[i]);
-      const ink = Math.max(0, Math.min(1, (far[i] - near[i] - span * .022) / (span * .035)));
-      for (let n = 0; n < 3; n++) { const v = colour[i * 3 + n] * k2, rich = want + (v - want) * 1.45; d.data[i * 4 + n] = rich * (1 - ink) + [28, 18, 12][n] * ink; }
-      d.data[i * 4 + 3] = Math.max(0, Math.min(1, (shape[i] - .5) * 6 + .5)) * 255;
+    const shape = blur(keep, SIZE, 4), d = g.getImageData(0, 0, SIZE, SIZE), a = d.data, bright = i => a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11, seen = [];
+    // same light for every photo: the darkest becomes dark, the brightest bright, and the colours a bit richer
+    for (let i = 0; i < a.length; i += 28) if (keep[i / 4]) seen.push(bright(i));
+    seen.sort((x, y) => x - y);
+    const lo = seen[Math.floor(seen.length * .02)], span = Math.max(60, seen[Math.floor(seen.length * .98)] - lo);
+    for (let i = 0; i < a.length; i += 4) {
+      const b = bright(i), l = Math.max(0, Math.min(1, (b - lo) / span)), want = 255 * (l * l * (3 - 2 * l) * .45 + l * .55);
+      [8, 2, -4].forEach((warm, n) => { a[i + n] = want + (a[i + n] - b) * 1.3 + warm; });
+      a[i + 3] = Math.max(0, Math.min(1, (shape[i / 4] - .55) * 5 + .5)) * 255;
     }
-    g.clearRect(0, 0, SIZE, SIZE); g.putImageData(d, 0, 0);
-    // an ink line all around
-    const line = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }), e = line.getContext('2d');
-    e.drawImage(c, 0, 0); e.globalCompositeOperation = 'source-in'; e.fillStyle = Art.INK; e.fillRect(0, 0, SIZE, SIZE);
-    g.globalCompositeOperation = 'destination-over';
-    for (let a = 0; a < 16; a++) g.drawImage(line, Math.cos(a * Math.PI / 8) * 4, Math.sin(a * Math.PI / 8) * 4);
-    g.globalCompositeOperation = 'source-over';
+    g.putImageData(d, 0, 0);
     return c;
   }
-  return { load, progress, start, stop, cartoons, face, hand, MOUTH, ready: what => !!(what === 'hand' ? palm : marker) };
+  return { load, progress, start, stop, cut, face, hand, MOUTH, ready: what => !!(what === 'hand' ? palm : marker) };
 })();

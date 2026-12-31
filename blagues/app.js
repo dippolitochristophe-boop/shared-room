@@ -173,9 +173,12 @@ const poster = game => el('div.poster', fitted(Games.title(game)), hero(game));
 const cards = (games, play) => el('div.cards', ...games.map((g, i) => el('button', { onclick: () => play(g, i) }, hero(g), Games.title(g), el('small', Games.MOVES[g.move].uses))));
 const back = () => { if (!W.link) hold(); go('throne'); };
 const packed = c => { // light enough for the memory of the phone and for the others
-  const w = c.toDataURL('image/webp', .88);
-  if (w.startsWith('data:image/webp')) return w;
-  const s = el('canvas', { width: 230, height: 230 }); s.getContext('2d').drawImage(c, 0, 0, 230, 230); return s.toDataURL('image/png');
+  let w = c.toDataURL('image/webp', .86);
+  for (const n of w.startsWith('data:image/webp') ? [] : [320, 270, 230, 190]) { // an iPhone cannot make this light format
+    const s = el('canvas', { width: n, height: n }); s.getContext('2d').drawImage(c, 0, 0, n, n); w = s.toDataURL('image/png');
+    if (w.length < 130000) break;
+  }
+  return w;
 };
 const isKing = () => W.champ?.by === P.me;
 
@@ -204,7 +207,7 @@ const screens = {
     if (guest) return go('party');
     theme(P.room?.theme);
     show(el('h1.mid', P.people.length ? 'On embête qui ?' : 'Un jeu idiot'),
-      P.people.length ? el('div.cards', ...P.people.map(w => el('button', { onclick: () => go('person', { id: w.id }) }, hero({ move: 'fuir', pic: w.pic }), w.name))) : el('p', 'Prends une photo, même de tout le groupe. Chaque visage devient un dessin, et chaque dessin devient un jeu.'),
+      P.people.length ? el('div.cards', ...P.people.map(w => el('button', { onclick: () => go('person', { id: w.id }) }, hero({ move: 'fuir', pic: w.pic }), w.name))) : el('p', 'Prends une photo, même de tout le groupe. Je découpe chaque tête, et chaque tête devient un jeu.'),
       button(P.people.length ? 'Ajouter des têtes' : 'Faire une blague', () => go('photo'), 'go'), P.room && button('Voir la partie', back),
       el('h2', { style: 'margin-top:14px' }, 'Sans photo'), cards(Games.HOUSE.slice(0, Games.FIRST), g => attempt(g, 'train')), el('div.foot', button('Les autres jeux', () => go('others'), 'link')), el('p.small', `Version ${window.VERSION}`));
   },
@@ -214,7 +217,7 @@ const screens = {
     See.load().catch(() => {});
     const draw = async files => {
       const what = el('p', 'Quelques secondes la première fois.');
-      show(el('h1.mid', 'Je dessine…'), what);
+      show(el('h1.mid', 'Je découpe…'), what);
       const heads = [];
       for (const [i, file] of files.slice(0, 8).entries()) {
         if (files.length > 1) what.textContent = `Photo ${i + 1} sur ${Math.min(8, files.length)}`;
@@ -223,7 +226,7 @@ const screens = {
         try { await img.decode(); } catch { continue; } finally { URL.revokeObjectURL(img.src); }
         const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight)), c = el('canvas', { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        try { heads.push(...await See.cartoons(c)); } catch { if (now === run) { say('Pas de connexion, je ne peux pas dessiner. Réessaie.', 5000); go('photo'); } return; }
+        try { heads.push(...await See.cut(c)); } catch { if (now === run) { say('Pas de connexion, je ne peux pas découper. Réessaie.', 5000); go('photo'); } return; }
         if (now !== run) return;
       }
       if (!heads.length) { say('Je ne vois pas de visage. Essaie une photo plus proche, bien en face.', 5000); return go('photo'); }
@@ -231,7 +234,7 @@ const screens = {
     };
     const shoot = pick({ capture: 'environment' }), choose = pick({ multiple: true });
     show(el('h1.mid', 'Qui est là ce soir ?'), el('p', 'Une photo de tout le groupe suffit : je trouve chaque visage.'), shoot, choose, button('Prendre une photo', () => shoot.click(), 'go'), button('Choisir des photos', () => choose.click()),
-      el('p.small', 'Demande-leur avant. La photo reste sur ton téléphone : seul le dessin part vers ceux qui jouent avec toi.'), el('div.foot', button('Retour', () => go('home'), 'link')));
+      el('p.small', 'Demande-leur avant. La photo entière reste sur ton téléphone : seules les têtes découpées partent vers ceux qui jouent avec toi.'), el('div.foot', button('Retour', () => go('home'), 'link')));
   },
   names({ heads }) {
     const list = heads.map((pic, i) => ({ pic, name: el('input', { type: 'text', id: `who-${i}`, maxLength: NAME, autocomplete: 'off', placeholder: 'Son prénom' }) }));
@@ -249,7 +252,7 @@ const screens = {
     const line = field(`Ce que dit toujours ${who.name}`, { id: 'line', maxLength: CRY, value: who.line, placeholder: 'On s’affiche dans le jeu' });
     line.lastChild.oninput = e => { who.line = words(e.target.value, CRY); save(); };
     show(el('h1.mid', who.name), line, cards(Games.jokes(who), (g, i) => attempt(Games.jokes(who)[i], 'train', { back: 'person', given: { id } })),
-      el('div.foot', button('Retour', () => go('home'), 'link'), button('Retirer du jeu', () => { if (confirm(`Retirer ${who.name} et son dessin ?`)) { P.people = P.people.filter(w => w !== who); go('home'); } }, 'link')));
+      el('div.foot', button('Retour', () => go('home'), 'link'), button('Retirer du jeu', () => { if (confirm(`Retirer ${who.name} et sa tête ?`)) { P.people = P.people.filter(w => w !== who); go('home'); } }, 'link')));
   },
   trained({ game, score, record, back, given }) {
     show(el('h1', Games.shown(game.move, score)), el('p', Games.MOVES[game.move].count[Math.floor(score) > 1 ? 1 : 0]), el('p', record ? 'Record ! Passe le téléphone : qui fait mieux ?' : `Le record : ${Games.shown(game.move, P.best[Games.title(game)])}.`), hero(game), button('Encore', () => attempt(game, 'train', { back, given }), 'go'),
@@ -328,15 +331,15 @@ const screens = {
       const c = el('canvas', { width: v.videoWidth, height: v.videoHeight });
       c.getContext('2d').drawImage(v, 0, 0);
       stop();
-      show(el('h1.mid', 'Je te dessine…'), el('p', 'Quelques secondes la première fois.'));
+      show(el('h1.mid', 'Je te découpe…'), el('p', 'Quelques secondes la première fois.'));
       let head = null;
-      try { [head] = await See.cartoons(c, 1); } catch { return now === run && wrong('Pas de connexion, je ne peux pas dessiner. Réessaie.'); }
+      try { [head] = await See.cut(c, 1); } catch { return now === run && wrong('Pas de connexion, je ne peux pas découper. Réessaie.'); }
       if (now !== run) return;
       if (!head) return wrong('Je ne vois pas de visage. Mets-toi bien en face, avec un peu de lumière.');
       const pic = packed(head);
       show(el('h1.mid', 'Et voilà'), hero({ move: 'fuir', pic }), button('Garder cette tête', () => { if (W.act({ t: 'face', pic })) go('taunt'); else say('Pas de connexion. Réessaie dans un instant.'); }, 'go'), button('Recommencer', () => go('face')), el('div.foot', button('Laisser tomber', () => go('throne'), 'link')));
     };
-    show(el('h1.mid', 'Fais la pire tête possible'), v, button('Photo', draw, 'go'), el('p.small', 'La photo reste sur ton téléphone. Les autres ne reçoivent que le dessin.'), el('div.foot', button('Retour', () => { stop(); go('throne'); }, 'link')));
+    show(el('h1.mid', 'Fais la pire tête possible'), v, button('Photo', draw, 'go'), el('p.small', 'La photo entière reste sur ton téléphone. Les autres ne reçoivent que ta tête découpée.'), el('div.foot', button('Retour', () => { stop(); go('throne'); }, 'link')));
   },
   publish({ score, game }) {
     const g = clean(game);
