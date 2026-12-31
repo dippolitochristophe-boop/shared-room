@@ -1,5 +1,5 @@
 {
-const KEY = 'detrone-moi-1', WHAT = 34, CRY = 40, NAME = 24, PLACE = 24, PIC = 260000, VOICE = 150000, CROWD = 300;
+const KEY = 'jeu-1', WHAT = 34, CRY = 40, NAME = 24, PLACE = 24, PIC = 260000, VOICE = 150000, CROWD = 300;
 const THEMES = { moutarde: '#ffc917', grenadine: '#ff5d5d', menthe: '#4fd6a2', nuit: '#2a1d5c' };
 const JABS = ['Raté. Revanche ?', 'Même pas proche', 'Encore, je m’ennuie', 'Viens me le dire en face'], BACK = ['J’arrive', 'Profites-en, ça fond', 'Lève les yeux'];
 const FIRST = ['Boulette', 'Sirop', 'Cornet', 'Mayo', 'Gaufre', 'Pèket', 'Sanglier', 'Croquette', 'Lacquemant', 'Andalouse', 'Fricadelle', 'Moutarde'], LAST = ['Suprême', 'Terrible', 'Cosmique', 'Fragile', 'Toxique', 'Magnétique', 'Tragique', 'Atomique', 'Nostalgique', 'Héroïque', 'Illégitime', 'Diplomatique'];
@@ -143,8 +143,8 @@ function hear(m) {
   else if (m.t === 'try' && !playing) { navigator.vibrate?.([200, 80, 200]); Play.noise('jump'); say(`${words(m.name, NAME)} essaie de te battre. Regarde autour de toi.`, 5000); }
   else if (m.t === 'missed') { W.tried = { id: words(m.id, 24), name: words(m.name, NAME), score: +m.score || 0 }; }
   else if (m.t === 'jab') { W.jab = { id: words(m.id, 24), name: words(m.name, NAME), line: words(m.line, 60), king: !!m.king }; navigator.vibrate?.([60, 60, 60]); if (playing || step !== 'throne') say(`${W.jab.name} : ${W.jab.line}`, 5000); }
-  else if (m.t === 'fallen') { W.tried = null; navigator.vibrate?.([400, 100, 400]); Play.noise('lose'); say(`${words(m.name, NAME)} t’a pris le trône avec ${Games.shown(W.game.move, +m.score || 0)}.`, 6000); }
-  else if (m.t === 'late') { say(`Trop tard : ${words(m.name, NAME)} t’a pris le trône.`, 5000); if (step !== 'throne' && !playing) go('throne'); }
+  else if (m.t === 'fallen') { W.tried = null; navigator.vibrate?.([400, 100, 400]); Play.noise('lose'); say(`${words(m.name, NAME)} t’a pris la couronne avec ${Games.shown(W.game.move, +m.score || 0)}.`, 6000); }
+  else if (m.t === 'late') { say(`Trop tard : ${words(m.name, NAME)} t’a pris la couronne.`, 5000); if (step !== 'throne' && !playing) go('throne'); }
   else if (m.t === 'no') { W.state = 'full'; }
   else if (m.t === 'result') { W.result = { kind: m.kind, score: +m.score || 0, need: +m.need || 0 }; W.settle?.(); }
   changed();
@@ -190,7 +190,7 @@ const screens = {
     theme(guest ? W.theme : P.room?.theme);
     const name = el('input', { type: 'text', id: 'name', maxLength: NAME, value: P.name || nick(), autocomplete: 'off' });
     const as = next => () => { P.name = words(name.value, NAME) || nick(); next(); };
-    show(el('div.poster', el('h1', 'Le Trône'), crown()), el('p', 'Un jeu idiot, un trône, et tout le bar qui essaie de te le prendre.'),
+    show(el('div.poster', el('h1', 'Un jeu idiot'), crown()), el('p', 'Une couronne, et tout le bar qui essaie de te la prendre.'),
       el('div.with', el('label', 'Ton nom ce soir', name), button('Un autre', () => { name.value = nick(); })),
       guest ? button('Entrer', as(() => { enter(); go('throne'); }), 'go') : button(P.room ? 'Rouvrir la partie' : 'Ouvrir une partie', as(() => { if (P.room) { hold(); go('throne'); } else go('open'); }), 'go'),
       button('Essayer les jeux', as(() => go('train'))),
@@ -220,7 +220,7 @@ const screens = {
     const url = `${location.origin}${location.pathname}#r=${P.room?.id ?? guest}`, q = qrcode(0, 'M'), who = el('p');
     q.addData(url); q.make();
     const qr = el('div', { id: 'qr', innerHTML: q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) });
-    show(el('h1.mid', 'Fais entrer du monde'), qr, who, button('Envoyer le lien', async () => { try { if (navigator.share) await navigator.share({ url, title: 'Le Trône' }); else { await navigator.clipboard.writeText(url); say('Lien copié'); } } catch { /* closed without sending */ } }), button('Voir le trône', () => go('throne'), 'go'), P.room && el('p.small', 'Garde cette page ouverte : ton téléphone tient la partie.'));
+    show(el('h1.mid', 'Fais entrer du monde'), qr, who, button('Envoyer le lien', async () => { try { if (navigator.share) await navigator.share({ url, title: 'Un jeu idiot' }); else { await navigator.clipboard.writeText(url); say('Lien copié'); } } catch { /* closed without sending */ } }), button('Voir la partie', () => go('throne'), 'go'), P.room && el('p.small', 'Garde cette page ouverte : ton téléphone tient la partie.'));
     changed = () => { who.textContent = W.state !== 'open' ? 'Je prépare l’invitation…' : W.here > 1 ? `Vous êtes ${W.here}.` : 'Personne d’autre pour l’instant.'; };
     changed();
   },
@@ -240,26 +240,26 @@ const screens = {
       const miss = king && tried ? el('div.live', el('p', `${tried.name} s’est arrêté à ${Games.shown(W.game.move, tried.score)}.`), el('div.chips', ...JABS.map((j, n) => button(j, () => { W.act({ t: 'jab', to: tried.id, n }); W.tried = null; changed(); say('Envoyé'); })))) : null;
       const said = jab ? el('div.live', el('h2', `« ${jab.line} »`), el('p', jab.name), el('div.chips', ...(jab.king && !king ? BACK.map((j, n) => button(j, () => { W.act({ t: 'jab', to: jab.id, n }); W.jab = null; changed(); say('Envoyé'); })) : []), button('Fermer', () => { W.jab = null; changed(); }))) : null;
       const down = W.state !== 'open' && el('p.small', guest ? 'Connexion perdue, je réessaie…' : 'Connexion en cours. Les autres ne peuvent pas encore entrer.');
-      if (key !== drawn) { drawn = key; box.replaceChildren(...[el('p.big', { style: 'font-size:22px' }, W.place ? `Le trône de ${W.place}` : 'Le trône'), poster(W.game), el('div.king', crown(), el('div', el('strong', king ? 'Toi' : W.champ.name), king ? 'ton score fond' : W.champ.by ? 'son score fond' : 'score à battre'), score), el('div', { id: 'news', style: 'display:contents' }),
-        king ? button('Changer le jeu', () => go('make', { then: 'throne' }), 'go') : button(W.champ.by ? `Détrône ${W.champ.name}` : 'Prends le trône', () => attempt(W.game, 'real'), 'go'),
+      if (key !== drawn) { drawn = key; box.replaceChildren(...[el('p.big', { style: 'font-size:22px' }, W.place ? `${W.place}` : 'La partie'), poster(W.game), el('div.king', crown(), el('div', el('strong', king ? 'Toi' : W.champ.name), king ? 'ton score fond' : W.champ.by ? 'son score fond' : 'score à battre'), score), el('div', { id: 'news', style: 'display:contents' }),
+        king ? button('Changer le jeu', () => go('make', { then: 'throne' }), 'go') : button(W.champ.by ? `Bats ${W.champ.name}` : 'Prends la couronne', () => attempt(W.game, 'real'), 'go'),
         king && button(W.taunt.text || W.taunt.voice ? 'Changer ma moquerie' : 'Laisser une moquerie', () => go('taunt')), king && button('Rejouer pour remonter mon score', () => attempt(W.game, 'real')), el('div', { id: 'rank' }),
         el('div.foot', button('Inviter', () => go('invite'), 'link'), !guest && W.champ.by && button('Remettre le jeu du début', () => { if (confirm('Retirer ce jeu et ce champion ?')) W.reset(); }, 'link'))].filter(Boolean)); news = null; }
       if (fresh !== news) { news = fresh; $('news').replaceChildren(...[down, said, live, miss].filter(Boolean)); }
       for (const p of others) { const at = $(`at-${p.id}`); if (at) at.textContent = Games.shown(W.game.move, p.score); }
-      $('rank').replaceChildren(...(W.rank.length ? [el('h2', 'Temps sur le trône'), el('ol', ...W.rank.map((r, i) => el('li', el('b', `${i + 1}`), r.id === P.me ? 'Toi' : r.name, el('b', time(r.ms)))))] : [el('p', W.here > 1 ? `Vous êtes ${W.here} ici. Personne n’a encore pris le trône.` : 'Personne n’a encore pris le trône.')]));
+      $('rank').replaceChildren(...(W.rank.length ? [el('h2', 'Temps avec la couronne'), el('ol', ...W.rank.map((r, i) => el('li', el('b', `${i + 1}`), r.id === P.me ? 'Toi' : r.name, el('b', time(r.ms)))))] : [el('p', W.here > 1 ? `Vous êtes ${W.here} ici. Personne n’a encore pris la couronne.` : 'Personne n’a encore pris la couronne.')]));
       score.textContent = Games.shown(W.game.move, melted(W.champ));
     };
     changed(); tick();
   },
   result({ score }) {
-    const r = W.result, m = W.game.move, back = button('Voir le trône', () => go('throne'));
+    const r = W.result, m = W.game.move, back = button('Voir la partie', () => go('throne'));
     if (!r) return show(el('h1.mid', 'Pas de réponse'), el('p', 'Ton score n’est pas arrivé. Vérifie ta connexion.'), back);
     if (r.kind === 'stale') return show(el('h1.mid', 'Le jeu a changé pendant que tu jouais'), button('Voir le nouveau', () => go('throne'), 'go'));
-    if (r.kind === 'kept') return show(el('h1', Games.shown(m, r.score)), el('p', 'Ton score remonte. Tu gardes le trône.'), button('Voir le trône', () => go('throne'), 'go'));
-    if (r.kind === 'won') { Play.noise('win'); return show(el('div.poster', el('h1', 'À toi le trône'), crown()), el('p', `${Games.shown(m, r.score)}. Il fallait ${Games.shown(m, r.need)}. Maintenant, c’est toi qui décides à quoi tout le monde joue.`), button('Inventer un jeu', () => go('make', { then: 'throne' }), 'go'), button('Laisser une moquerie', () => go('taunt')), el('div.foot', button('Garder ce jeu', () => go('throne'), 'link'))); }
+    if (r.kind === 'kept') return show(el('h1', Games.shown(m, r.score)), el('p', 'Ton score remonte. Tu gardes la couronne.'), button('Voir la partie', () => go('throne'), 'go'));
+    if (r.kind === 'won') { Play.noise('win'); return show(el('div.poster', el('h1', 'À toi la couronne'), crown()), el('p', `${Games.shown(m, r.score)}. Il fallait ${Games.shown(m, r.need)}. Maintenant, c’est toi qui décides à quoi tout le monde joue.`), button('Inventer un jeu', () => go('make', { then: 'throne' }), 'go'), button('Laisser une moquerie', () => go('taunt')), el('div.foot', button('Garder ce jeu', () => go('throne'), 'link'))); }
     Play.noise('lose');
     setTimeout(() => Play.speak(W.taunt.voice), 1100);
-    show(el('h1', Games.shown(m, r.score)), el('p', `Il fallait ${Games.shown(m, r.need)}. ${W.champ.name} garde le trône.`), W.taunt.text ? el('div.live', el('h2', `« ${W.taunt.text} »`), el('p', W.champ.name)) : null, W.taunt.voice ? button('Réécouter', () => Play.speak(W.taunt.voice)) : null, button('Revanche', () => attempt(W.game, 'real'), 'go'), back);
+    show(el('h1', Games.shown(m, r.score)), el('p', `Il fallait ${Games.shown(m, r.need)}. ${W.champ.name} garde la couronne.`), W.taunt.text ? el('div.live', el('h2', `« ${W.taunt.text} »`), el('p', W.champ.name)) : null, W.taunt.voice ? button('Réécouter', () => Play.speak(W.taunt.voice)) : null, button('Revanche', () => attempt(W.game, 'real'), 'go'), back);
   },
   // Making a game: a movement, words, a picture
   make({ then, from, move }) {

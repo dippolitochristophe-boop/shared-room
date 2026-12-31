@@ -1,6 +1,6 @@
 // The phones talk to each other directly. One holds the game of the evening, the others join it. A public service (PeerJS) only introduces them.
 const Link = (() => {
-  const PREFIX = 'detrone-moi-', PING = 3000, DEAD = 20000;
+  const PREFIX = 'jeu-', PING = 3000, DEAD = 20000;
 
   // Says something regularly, so that a phone that went away is noticed even if nobody told us
   function guard(conn, onDead) {
