@@ -1,5 +1,5 @@
 {
-const KEY = 'ce-soir-1', ORDER = ['vote', 'catch', 'run', 'dive', 'zombie'], NAME = 18, MOST = 9999;
+const KEY = 'ce-soir-1', ORDER = ['vote', 'catch', 'run', 'dive', 'zombie'], ASIDE = ['dive'], NAME = 18, MOST = 9999;
 const $ = id => document.getElementById(id), page = $('page'), toast = $('toast').firstElementChild;
 const code = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
 const words = (x, most) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, most) : '';
@@ -7,7 +7,7 @@ const asked = new URLSearchParams(location.hash.slice(1)), invited = /^[a-z0-9]{
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
 // me: this phone. best: the players of this phone, name to one score per game. others: the players of the other phones, only where the ranking is held. round: goes up each time everything starts again
 const P = { me: code(10), key: '', now: '', best: {}, learnt: [], room: '', others: {}, round: 0, inside: '', ...read() };
-const none = () => ORDER.map(() => 0), full = s => ORDER.map((_, i) => +s?.[i] || 0);
+const none = () => ORDER.map(() => 0), full = s => ORDER.map((id, i) => ASIDE.includes(id) ? 0 : +s?.[i] || 0); // a game put aside keeps its place, without its scores
 for (const n in P.best) P.best[n] = full(P.best[n]); // kept from before a game was added
 for (const r of Object.values(P.others)) r.s = full(r.s);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch { /* the page still works, it only forgets */ } };
@@ -48,7 +48,7 @@ const rows = () => {
   return list.map(r => ({ ...r, points: r.s.reduce((n, v, i) => n + Math.round(100 * v / top[i]), 0) })).sort((a, b) => b.points - a.points);
 };
 const leader = i => rows().filter(r => r.s[i] > 0).sort((a, b) => b.s[i] - a.s[i])[0] ?? null;
-const clean = list => (Array.isArray(list) ? list : []).slice(0, 60).map(r => ({ id: words(r?.id, 40), name: words(r?.name, NAME), s: ORDER.map((_, i) => Math.max(0, Math.min(MOST, Math.floor(+r?.s?.[i]) || 0))) })).filter(r => /^[a-z0-9]{10}:./.test(r.id) && r.name); // what comes from another phone is never trusted as it is
+const clean = list => (Array.isArray(list) ? list : []).slice(0, 60).map(r => ({ id: words(r?.id, 40), name: words(r?.name, NAME), s: full(r?.s).map(v => Math.max(0, Math.min(MOST, Math.floor(v)))) })).filter(r => /^[a-z0-9]{10}:./.test(r.id) && r.name); // what comes from another phone is never trusted as it is
 let known = '';
 function fresh() { // says when another phone takes a record
   const heads = ORDER.map((_, i) => leader(i)), sign = JSON.stringify(heads.map(h => h && [h.id, h.s]));
@@ -119,13 +119,13 @@ async function play(id) { // the touch comes first: an iPhone wants it for the c
 const screens = {
   who() { // who has the phone in hand
     const name = el('input', { type: 'text', id: 'name', maxLength: NAME, autocomplete: 'off', placeholder: 'Ton prénom' }), list = Object.keys(P.best), take = n => { P.now = n; P.best[n] ??= none(); go('home'); };
-    return [el('h1.mid', 'Game Tournament'), el('p', `${ORDER.length} jeux, un seul classement.`), list.length > 0 && el('div.chips', ...list.map(n => button(n, () => take(n)))), el('label', list.length ? 'Quelqu’un d’autre' : 'Qui joue ?', name),
+    return [el('h1.mid', 'Game Tournament'), el('p', `${ORDER.length - ASIDE.length} jeux, un seul classement.`), list.length > 0 && el('div.chips', ...list.map(n => button(n, () => take(n)))), el('label', list.length ? 'Quelqu’un d’autre' : 'Qui joue ?', name),
       button('C’est parti', () => { const n = words(name.value, NAME); if (!n) return say('Écris ton prénom.'); take(list.find(o => o.toLowerCase() === n.toLowerCase()) ?? n); }, 'go'), P.now && el('div.foot', button('Retour', () => go('home'), 'link'))];
   },
   home() {
     if (!P.now) return screens.who();
-    const line = el('p.small'), list = el('div', { style: 'display:contents' }), game = id => { const best = el('small'); return { id, best, node: el('button', { onclick: () => play(id) }, picture(id), el('span', el('strong', title(id)), best)) }; }, games = ORDER.map(game);
-    changed = () => { line.textContent = door(); line.hidden = !line.textContent; games.forEach(({ id, best }, i) => { const b = leader(i), me = P.best[P.now][i]; best.textContent = b ? `Record : ${shown(id, b.s[i])}, ${b.name}${me && b.id !== `${P.me}:${P.now}` ? `. Toi : ${shown(id, me)}` : ''}` : 'Pas encore de record'; }); list.replaceChildren(board()); };
+    const line = el('p.small'), list = el('div', { style: 'display:contents' }), game = id => { const best = el('small'); return { id, best, node: el('button', { onclick: () => play(id) }, picture(id), el('span', el('strong', title(id)), best)) }; }, games = ORDER.filter(id => !ASIDE.includes(id)).map(game);
+    changed = () => { line.textContent = door(); line.hidden = !line.textContent; games.forEach(({ id, best }) => { const i = ORDER.indexOf(id), b = leader(i), me = P.best[P.now][i]; best.textContent = b ? `Record : ${shown(id, b.s[i])}, ${b.name}${me && b.id !== `${P.me}:${P.now}` ? `. Toi : ${shown(id, me)}` : ''}` : 'Pas encore de record'; }); list.replaceChildren(board()); };
     return [el('div.with', el('h1.mid', `À toi, ${P.now}`), button('Changer', () => go('who'))), el('div.games', ...games.map(x => x.node)), line, button('Ajouter un téléphone', () => { if (!guest && !P.room) { P.room = code(16); hold(); } go('invite'); }), list,
       el('div.foot', !guest && button('Remettre à zéro', () => { if (!confirm('Effacer tous les scores ?')) return; P.others = {}; P.best = Object.fromEntries(Object.keys(P.best).map(n => [n, none()])); P.round++; known = ''; share(); go('home'); }, 'link')), el('p.small', `Version ${window.VERSION}`)];
   },
