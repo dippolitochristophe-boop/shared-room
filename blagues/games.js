@@ -41,7 +41,7 @@ const Games = (() => {
       const kiss = () => { const on = me.kiss > s.need, now = on && !s.kissing; if (on) s.kissing = true; else if (me.kiss < s.need * .6) s.kissing = false; return now; };
       const send = () => { kit.noise('smack'); s.fly.push({ t: 0, x: rnd(-.19, .19), y: rnd(-.2, .3), a: rnd(-.6, .6) }); };
       return {
-        steps: [{ say: 'Fais un bisou !', arrow: '', begin() {}, ok(dt) { s.tried += dt; s.need = Math.max(.12, .35 - s.tried * .02); const yes = kiss(); if (yes) { s.peak = me.kiss; send(); } return yes; } }, // the longer it waits, the smaller the kiss it accepts
+        steps: [{ say: 'Fais un bisou !', arrow: '', begin() {}, ok(dt) { s.tried += dt; s.need = Math.max(.12, .35 - s.tried * .03); const yes = kiss(); if (yes) { s.peak = me.kiss; send(); } return yes; } }, // the longer it waits, the smaller the kiss it accepts
           { say: 'Ça recule : attends', arrow: '', begin() { s.off = .001; }, ok(dt) { if (kiss()) s.off = .001; s.off += dt; return s.off > 1.6; } }],
         ready() { s.off = 0; s.need = clamp(s.peak * .6, .12, .45); },
         play(dt) {
@@ -256,7 +256,7 @@ const Games = (() => {
     const look = () => {
       const z = s.zero, x = (face.x - z.x) / z.w, tilt = face.tilt - z.tilt, turn = face.turn - z.turn, new_ = face.at !== seen, went = Math.abs(x - me.x) + Math.abs(turn - me.turn) * 1.3, at = kit.onScreen(face, ...kit.screen());
       const far = hand ? Math.hypot(at.x - me.at.x, at.y - me.at.y) / at.w : went;
-      me.rub = new_ && far > .03 ? Math.min(.5, far) : 0; seen = face.at; me.at = at; me.grip = face.open; me.kiss = (face.kiss ?? 0) - (z.kiss ?? 0);
+      me.rub = new_ && far > .03 ? Math.min(.5, far) : 0; seen = face.at; me.at = at; me.grip = face.open; me.kiss = Math.max((face.kiss ?? 0) - (z.kiss ?? 0), (1 - (face.lips ?? 1) / (z.lips ?? 1)) * 2.2); // a round mouth, or a mouth that gets narrower than at the start
       Object.assign(me, { x, tilt, turn, real: face.tilt, y: (face.y - z.y) / z.w / kit.ratio(), open: face.open - z.open });
       me.side = Math.abs(x / .36) > Math.abs(tilt / 14) ? x / .36 : tilt / 14; me.down = me.y / .32;
     };

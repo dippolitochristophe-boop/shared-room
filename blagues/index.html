@@ -72,16 +72,16 @@ label{display:grid;gap:6px;font-weight:700}
 <div id="toast" role="status"><span></span></div>
 <script>
 // A phone keeps a copy of this page for ten minutes. If a newer one is online, take it at once
-window.VERSION = '3112d';
+window.VERSION = '3112f';
 fetch(`version.txt?${Date.now()}`, { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = v.trim(); if (/^\w{4,12}$/.test(v) && v !== VERSION && !location.search.includes(v)) location.replace(`${location.pathname}?v=${v}${location.hash}`); }).catch(() => {});
 </script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1" crossorigin="anonymous"></script>
-<script src="link.js?v=3112d"></script>
-<script src="art.js?v=3112d"></script>
-<script src="see.js?v=3112d"></script>
-<script src="games.js?v=3112d"></script>
-<script src="play.js?v=3112d"></script>
-<script src="app.js?v=3112d"></script>
+<script src="link.js?v=3112f"></script>
+<script src="art.js?v=3112f"></script>
+<script src="see.js?v=3112f"></script>
+<script src="games.js?v=3112f"></script>
+<script src="play.js?v=3112f"></script>
+<script src="app.js?v=3112f"></script>
 </body>
 </html>
