@@ -48,11 +48,17 @@ label{display:grid;gap:6px;font-weight:700}
 #toast span{background:var(--ink);color:var(--bg);font-weight:700;border-radius:16px;padding:11px 16px;text-align:center;animation:in .2s}#toast span:empty{display:none}
 #play{position:fixed;inset:0;z-index:5;background:var(--low);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;color:#fffaf0}
 #video,#canvas{position:absolute;inset:0;width:100%;height:100%}#video{object-fit:cover;filter:saturate(.45) contrast(1.08) brightness(.86)}
+.selfie #video{top:47%;height:53%;scale:-1 1;filter:saturate(.8) contrast(1.05)}
 #hud{position:absolute;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:start;font:400 40px/1 "Bagel Fat One",Impact,sans-serif;-webkit-text-stroke:7px #1c120c;paint-order:stroke fill;font-variant-numeric:tabular-nums}
 #hud small{display:block;font-size:19px;-webkit-text-stroke-width:5px;margin-top:4px}#hud button{-webkit-text-stroke:0;min-height:46px;width:46px;padding:0;font-size:22px;color:#1c120c;background:#fffaf0;border-color:#1c120c}
 #hud .ahead{color:#ffc917}
 #count{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:26px;font:400 clamp(40px,12vw,60px)/1 "Bagel Fat One",Impact,sans-serif;-webkit-text-stroke:9px #1c120c;paint-order:stroke fill;pointer-events:none}#count p{font-size:23px;line-height:1.15;-webkit-text-stroke-width:6px;max-width:16em}
 #count canvas{width:min(62vw,300px);animation:drop .5s cubic-bezier(.2,1.7,.5,1) both}@keyframes drop{from{scale:0;rotate:-40deg}}
+.phone{width:58px;height:100px;border:7px solid #1c120c;outline:5px solid #fffaf0;border-radius:14px;background:#ffc917;margin-top:12px;animation:1.5s ease-in-out infinite alternate}
+.phone.fuir{animation-name:turn}@keyframes turn{from{transform:perspective(300px) rotateY(-75deg)}to{transform:perspective(300px) rotateY(75deg)}}
+.phone.frotter{animation-name:rub;animation-duration:.25s}@keyframes rub{from{translate:0 -22px}to{translate:0 22px}}
+.phone.caresser{animation-name:slide}@keyframes slide{from{translate:-70px 0}to{translate:70px 0}}
+.phone.porter{animation-name:tilt}@keyframes tilt{from{rotate:-22deg}to{rotate:22deg}}
 #flash{position:absolute;left:0;right:0;top:19%;text-align:center;padding:0 20px;font:400 31px/1.05 "Bagel Fat One",Impact,sans-serif;-webkit-text-stroke:7px #1c120c;paint-order:stroke fill;pointer-events:none}#flash span{display:inline-block;animation:flash 1.1s both}
 @keyframes flash{0%{scale:.3;opacity:0}15%{scale:1.15;opacity:1}25%,75%{scale:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.poster canvas,.live{animation:none}}
@@ -72,6 +78,7 @@ label{display:grid;gap:6px;font-weight:700}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1" crossorigin="anonymous"></script>
 <script src="link.js"></script>
 <script src="art.js"></script>
+<script src="see.js"></script>
 <script src="games.js"></script>
 <script src="play.js"></script>
 <script src="app.js"></script>

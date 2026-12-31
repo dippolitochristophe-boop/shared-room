@@ -1,12 +1,14 @@
 // Four movements. A game is one of them, with words and a picture that anybody can change
 const Games = (() => {
   const MOVES = {
+    danser: { name: 'Danse', how: 'Fais comme lui avec ta tête.', verbs: ['Danse avec', 'Suis', 'Imite'], unit: '', house: 12, hint: 'le bourgmestre, ton chef, ta mère', front: true },
     fuir: { name: 'Tourne', how: 'Il arrive derrière toi. Tourne pour ne pas le voir en face.', verbs: ['Fuis', 'Évite', 'Esquive'], unit: 's', house: 9, hint: 'ton ex, ton chef, le lundi matin' },
     frotter: { name: 'Frotte', how: 'Vise une tache et secoue ton téléphone de haut en bas.', verbs: ['Nettoie', 'Efface', 'Gratte', 'Astique'], unit: '', house: 6, hint: 'la friterie, ton passé, le tableau du prof' },
     caresser: { name: 'Caresse', how: 'Balance doucement ton téléphone de gauche à droite. S’il se réveille, ne bouge plus.', verbs: ['Caresse', 'Calme', 'Berce', 'Hypnotise'], unit: '', house: 5, hint: 'le sanglier, le videur, ta belle-mère' },
     porter: { name: 'Porte', how: 'Garde le plateau à plat, même quand on te bouscule.', verbs: ['Porte', 'Sauve', 'Protège'], unit: 's', house: 9, hint: 'les bières, les frites, ta dignité' },
   };
   const HOUSE = [
+    { move: 'danser', verb: 'Danse avec', what: 'le bourgmestre', art: 'bourgmestre', cry: 'Liège est fière' },
     { move: 'fuir', verb: 'Fuis', what: 'ton ex', art: 'ex', cry: 'On peut parler ?' },
     { move: 'frotter', verb: 'Nettoie', what: 'la friterie', art: 'graisse', cry: 'Contrôle dans deux minutes' },
     { move: 'caresser', verb: 'Caresse', what: 'le sanglier', art: 'sanglier', cry: 'Grrrr' },
@@ -16,13 +18,75 @@ const Games = (() => {
     { move: 'caresser', verb: 'Berce', what: 'le videur', art: 'videur', cry: 'Pas ce soir' },
     { move: 'porter', verb: 'Sauve', what: 'les frites', art: 'frites', cry: 'Je peux en prendre une ?' },
   ];
-  const DEFAULT = { fuir: 'ex', frotter: 'graisse', caresser: 'sanglier', porter: 'biere' };
+  const DEFAULT = { danser: 'bourgmestre', fuir: 'ex', frotter: 'graisse', caresser: 'sanglier', porter: 'biere' };
   const wrap = a => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
   const bar = (g, X, Y, k) => { g.fillStyle = Art.INK; g.fillRect(0, Y - 14, X, 14); g.fillStyle = '#ffc917'; g.fillRect(0, Y - 10, X * k, 7); };
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a);
 
   // kit: pic, awake, hand, sponge (stickers), aim, noise(name, more), cry. Each engine gives step(seconds), draw(g, X, Y), score, over
   const ENGINES = {
+    danser(kit) {
+      const { face } = kit, STAGE = .47, WORDS = { g: 'À gauche', d: 'À droite', b: 'En bas', o: 'Ouvre la bouche' }, LESSONS = kit.first ? ['g', 'd', 'b', 'o'] : ['g', 'd'];
+      const s = { score: 0, over: false, t: 0, all: 0, stage: STAGE, zero: null, still: 0, lesson: 0, wait: .8, pose: '', last: '', age: 0, long: 1.55, hit: false, hearts: 3, beat: 0, count: 0, good: 0, bad: 0, lost: 0, bits: [], x: 0, down: 0, lean: 0, mouth: 0, arm: 0 };
+      const mine = () => { // what the player does, from the place where their head was at the start
+        const z = s.zero;
+        if (!face.on || !z) return {};
+        const x = (face.x - z.x) / z.w, y = (face.y - z.y) / z.w / kit.ratio(), tilt = face.tilt - z.tilt;
+        return { g: x < -.36 || tilt < -14, d: x > .36 || tilt > 14, b: y > .32, o: face.open - z.open > .07 };
+      };
+      const pick = () => { let p; do p = 'gdgdbbo'[Math.floor(Math.random() * 7)]; while (p === s.pose); s.last = s.pose; s.pose = p; s.age = 0; s.hit = false; s.long = Math.max(.74, 1.6 - s.count * .028); s.count++; };
+      const yes = () => { s.hit = true; s.good = 1; kit.noise('pop'); for (let i = 0; i < 12; i++) s.bits.push({ x: 0, y: 0, vx: rnd(-240, 240), vy: rnd(-420, -120), t: 0, c: ['#e3291d', '#ffc917', '#4fd6a2', '#ff7fa8'][i % 4], r: rnd(5, 11) }); };
+      s.step = dt => {
+        s.all += dt; s.good = Math.max(0, s.good - dt * 1.6); s.bad = Math.max(0, s.bad - dt * 1.4);
+        for (const b of s.bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 900 * dt; }
+        s.bits = s.bits.filter(b => b.t < 1.2);
+        const to = { g: [-1, 0, -13, 0], d: [1, 0, 13, 0], b: [0, 1, 0, 0], o: [0, 0, 0, 1] }[s.pose] ?? [0, 0, 0, 0], quick = Math.min(1, dt * 13);
+        s.x += (to[0] - s.x) * quick; s.down += (to[1] - s.down) * quick; s.lean += (to[2] - s.lean) * quick; s.mouth += (to[3] - s.mouth) * quick;
+        s.lost = face.on ? 0 : s.lost + dt;
+        if (!face.on) return; // nothing is lost while the head is not in the picture
+        if (!s.zero) { // first the head, straight and still
+          const good = Math.abs(face.x - .5) < .2 && face.w > .16 && face.w < .75 && face.open < .12;
+          s.still = good ? s.still + dt : 0;
+          if (s.still > .7) { s.zero = { x: face.x, y: face.y, w: face.w, tilt: face.tilt, open: face.open }; s.wait = .5; kit.noise('beep'); }
+          return;
+        }
+        const did = mine();
+        if (s.lesson < LESSONS.length) { // then each movement once, as long as it takes
+          if (s.wait > 0) { s.wait -= dt; if (s.wait <= 0) { if (s.hit) { s.lesson++; s.hit = false; s.pose = ''; s.wait = .45; if (s.lesson === LESSONS.length) { kit.flash('Musique !'); kit.noise('start'); s.age = 9; s.hit = true; } } else s.pose = LESSONS[s.lesson]; } }
+          else if (!s.hit && did[s.pose]) { yes(); s.wait = .7; }
+          return;
+        }
+        s.t += dt; s.age += dt; s.beat -= dt;
+        if (s.age >= s.long) {
+          if (s.pose && !s.hit) { s.hearts--; s.bad = 1; kit.noise('no'); navigator.vibrate?.(120); if (!s.hearts) { s.over = true; return; } }
+          pick();
+        }
+        if (s.beat <= 0) { s.beat += s.long / 2; kit.noise('beat', { i: s.arm++, long: s.long / 2 }); }
+        if (!s.hit && s.age > .1 && did[s.pose]) { yes(); s.score++; if (s.score % 8 === 0) kit.flash([kit.cry, 'Quel talent', 'Tout le bar te regarde'][s.score / 8 % 3] || 'Quel talent'); }
+      };
+      s.draw = (g, X, Y) => {
+        const floor = Y * STAGE, hop = Math.abs(Math.sin(s.all * 5)) * (s.t ? 1 : .3), H = floor * .84;
+        // the square, with the Perron of Liège behind
+        g.fillStyle = s.bad > .5 ? '#ff5d5d' : '#ffc917'; g.fillRect(0, 0, X, floor);
+        g.save(); g.beginPath(); g.rect(0, 0, X, floor); g.clip();
+        g.fillStyle = s.bad > .5 ? '#ff7a75' : '#ffd84f';
+        for (let i = 0; i < 12; i++) { const a = i / 6 * Math.PI + s.all * .15; g.beginPath(); g.moveTo(X / 2, floor * .55); g.arc(X / 2, floor * .55, X * 1.3, a, a + Math.PI / 12); g.fill(); }
+        kit.perron(g, X * .86, floor - 6, floor * .62); kit.perron(g, X * .14, floor - 6, floor * .62);
+        kit.dancer(g, X / 2 + s.x * X * .17, floor + 6, H, { hop, down: s.down, lean: s.lean, mouth: s.mouth, side: s.x, swing: s.t ? Math.sin(s.all * 5) : 0 });
+        g.restore();
+        g.fillStyle = Art.INK; g.fillRect(0, floor - 4, X, 9);
+        // the player, with a paper hat that becomes a crown
+        if (face.on) { const at = kit.onScreen(face, X, Y), w = at.w * 1.15, a = face.tilt * Math.PI / 180, up = at.w * 1.14; kit.put(g, kit.ahead() ? kit.crown : kit.hat, at.x + Math.sin(a) * up, at.y - Math.cos(a) * up, w, a, false); }
+        for (const b of s.bits) { g.fillStyle = b.c; g.fillRect(X / 2 + b.x, Y * .7 + b.y, b.r, b.r * 1.6); }
+        const label = !face.on ? (s.lost > .4 || !s.zero ? 'Mets ta tête ici' : '') : !s.zero ? 'Reste droit' : s.lesson < LESSONS.length ? (s.hit ? 'Oui !' : WORDS[s.pose] ?? '') : s.good > .35 ? 'Oui !' : s.count < 9 ? WORDS[s.pose] ?? '' : '';
+        if (!s.zero || !face.on) { g.save(); g.strokeStyle = '#fffaf0'; g.lineWidth = 7; g.setLineDash([18, 14]); g.lineDashOffset = -s.all * 40; g.beginPath(); g.ellipse(X / 2, floor + (Y - floor) * .52, X * .24, X * .31, 0, 0, 7); g.stroke(); g.restore(); }
+        if (label) kit.text(g, label, X / 2, Y - 46, Math.min(42, X * .1), label === 'Oui !' ? '#ffc917' : '#fffaf0', 7);
+        if (s.zero && face.on && !s.hit && 'gd'.includes(s.pose || '-')) kit.arrow(g, s.pose === 'd' ? X - 54 : 54, floor + (Y - floor) * .5, s.pose === 'd', 1.3);
+        if (s.zero && face.on && !s.hit && s.pose === 'b') kit.arrow(g, X / 2, Y - 100, true, 1.3, Math.PI / 2);
+        for (let i = 0; i < 3; i++) { g.globalAlpha = i < s.hearts ? 1 : .25; kit.heart(g, X - 26 - i * 34, floor - 30, 11); g.globalAlpha = 1; }
+      };
+      return s;
+    },
     fuir(kit) {
       const { aim } = kit, s = { score: 0, over: false, t: 0, at: aim.yaw + Math.PI, near: 0, jump: 4, foot: 0, side: 1, cry: 0 };
       s.step = dt => {
