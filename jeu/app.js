@@ -196,21 +196,23 @@ async function attempt(game, mode, more = {}) { // the touch comes first: an iPh
 }
 
 const screens = {
-  home() {
+  home() { // the games, at once. The evening with others is behind one link
+    if (guest) return go('party');
+    theme(P.room?.theme);
+    show(el('h1.mid', 'Un jeu idiot'), el('p', 'Tu joues avec ta tête, devant l’écran. Jamais avec le doigt.'), el('div.cards', ...Games.HOUSE.map(g => el('button', { onclick: () => attempt(g, 'train') }, hero(g), Games.title(g), el('small', Games.MOVES[g.move].name)))),
+      el('div.foot', button(P.room ? 'Rouvrir la partie' : 'Jouer à plusieurs', () => go('party'), 'link')), el('p.small', `Version ${window.VERSION}`));
+  },
+  party() {
     theme(guest ? W.theme : P.room?.theme);
     const name = el('input', { type: 'text', id: 'name', maxLength: NAME, value: P.name || nick(), autocomplete: 'off' });
     const as = next => () => { P.name = words(name.value, NAME) || nick(); next(); };
-    show(el('div.poster', el('h1', 'Un jeu idiot'), crown()), el('p', 'Tu joues avec ta tête, devant l’écran. Le meilleur prend la couronne, et tout le bar joue avec sa tête à lui.'),
+    show(el('div.poster', el('h1', 'Un jeu idiot'), crown()), el('p', 'Le meilleur prend la couronne, et tout le bar joue avec sa tête à lui.'),
       el('div.with', el('label', 'Ton nom ce soir', name), button('Un autre', () => { name.value = nick(); })),
       guest ? button('Entrer', as(() => { enter(); go('throne'); }), 'go') : button(P.room ? 'Rouvrir la partie' : 'Ouvrir une partie', as(() => { if (P.room) { hold(); go('throne'); } else go('open'); }), 'go'),
-      button('Essayer les jeux', as(() => go('train'))),
-      el('div.foot', P.room && !guest && button('Tout effacer', () => { if (confirm('Effacer cette partie et son classement ?')) { P.room = null; go('home'); } }, 'link')));
-  },
-  train() { // alone, for nothing
-    show(el('h1.mid', 'Lequel ?'), el('p', 'Tout se joue avec ta tête. Tu ne touches jamais l’écran.'), el('div.cards', ...Games.HOUSE.map(g => el('button', { onclick: () => attempt(g, 'train') }, hero(g), Games.title(g), el('small', Games.MOVES[g.move].name)))), el('div.foot', button('Retour', () => go('home'), 'link')));
+      el('div.foot', !guest && button('Retour', () => go('home'), 'link'), P.room && !guest && button('Tout effacer', () => { if (confirm('Effacer cette partie et son classement ?')) { P.room = null; go('home'); } }, 'link')));
   },
   trained({ game, score, record }) {
-    show(el('h1', Games.shown(game.move, score)), el('p', Games.MOVES[game.move].count[Math.floor(score) > 1 ? 1 : 0]), el('p', record ? 'C’est ton meilleur score.' : `Ton meilleur : ${Games.shown(game.move, P.best[Games.title(game)])}.`), hero(game), button('Encore', () => attempt(game, 'train'), 'go'), button('Un autre jeu', () => go('train')), el('div.foot', button('Accueil', () => go('home'), 'link')));
+    show(el('h1', Games.shown(game.move, score)), el('p', Games.MOVES[game.move].count[Math.floor(score) > 1 ? 1 : 0]), el('p', record ? 'C’est ton meilleur score.' : `Ton meilleur : ${Games.shown(game.move, P.best[Games.title(game)])}.`), hero(game), button('Encore', () => attempt(game, 'train'), 'go'), button('Un autre jeu', () => go('home')));
   },
   open({ place = '', color = 'moutarde', game = Games.HOUSE[0] } = {}) {
     theme(color);
@@ -224,7 +226,7 @@ const screens = {
         const { own, ...g } = now.game;
         P.room = { id: code(16), place: words(now.place, PLACE), theme: now.color, first: clean(g), ...start(clean(g)), reign: {}, known: {} };
         hold(); go('invite');
-      }, 'go'), el('div.foot', button('Retour', () => go('home'), 'link')));
+      }, 'go'), el('div.foot', button('Retour', () => go('party'), 'link')));
   },
   invite() {
     const url = `${location.origin}${location.pathname}#r=${P.room?.id ?? guest}`, q = qrcode(0, 'M'), who = el('p');
@@ -284,25 +286,8 @@ const screens = {
     cry.lastChild.oninput = e => { g.cry = e.target.value; };
     seen.append(hero(g)); seen.firstChild.style.width = '170px';
     paint();
-    show(title, chips(M.verbs.map(v => [v, v]), g.verb, v => { g.verb = v; paint(); }), what, seen, el('div.cards', button('Dessine-le', () => go('draw', { back: given })), button('Une tête', () => go('face', { back: given }))), move !== 'caresser' || g.pic ? cry : null, next,
+    show(title, chips(M.verbs.map(v => [v, v]), g.verb, v => { g.verb = v; paint(); }), what, seen, button('Mets une tête', () => go('face', { back: given })), move !== 'caresser' || g.pic ? cry : null, next,
       then === 'throne' && el('p.small', 'Tu joues en premier. Ton score sera celui à battre.'), el('div.foot', button('Un autre geste', () => go('make', { then, from }), 'link'), button('Laisser tomber', () => go(then, from), 'link')));
-  },
-  draw({ back }) {
-    const pad = el('canvas', { id: 'pad', width: 512, height: 512 }), c = pad.getContext('2d'), INKS = ['#1c120c', '#e3291d', '#ffc917', '#2fae62', '#3b7dff', '#ff8fb8'], lines = [], box = el('div.inks');
-    let ink = INKS[0], line = null;
-    const paint = () => { c.clearRect(0, 0, 512, 512); c.lineCap = c.lineJoin = 'round'; for (const l of lines) { c.strokeStyle = c.fillStyle = l.ink; c.lineWidth = 24; c.beginPath(); l.at.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); if (l.at.length === 1) c.lineTo(l.at[0][0] + .1, l.at[0][1]); c.stroke(); } };
-    const at = e => { const b = pad.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 512, (e.clientY - b.top) / b.height * 512]; };
-    pad.onpointerdown = e => { try { pad.setPointerCapture(e.pointerId); } catch { /* the finger already left */ } line = { ink, at: [at(e)] }; lines.push(line); paint(); };
-    pad.onpointermove = e => { if (line) { line.at.push(at(e)); paint(); } };
-    pad.onpointerup = pad.onpointercancel = () => { line = null; };
-    const inks = () => box.replaceChildren(...INKS.map((c, i) => { const b = press(button('', () => { ink = c; inks(); }), c === ink); b.style.setProperty('--c', c); b.setAttribute('aria-label', `Couleur ${i + 1}`); return b; }));
-    inks();
-    show(el('h1.mid', 'Dessine-le mal'), pad, box, el('div.cards', button('Annuler un trait', () => { lines.pop(); paint(); }), button('Tout effacer', () => { lines.length = 0; paint(); })), button('Garder', () => {
-      if (!lines.length) return say('Il faut au moins un trait.');
-      const all = lines.flatMap(l => l.at), [x0, x1] = [Math.min(...all.map(p => p[0])) - 14, Math.max(...all.map(p => p[0])) + 14], [y0, y1] = [Math.min(...all.map(p => p[1])) - 14, Math.max(...all.map(p => p[1])) + 14], side = Math.max(x1 - x0, y1 - y0), small = el('canvas', { width: 300, height: 300 });
-      small.getContext('2d').drawImage(pad, (x0 + x1 - side) / 2, (y0 + y1 - side) / 2, side, side, 0, 0, 300, 300);
-      back.game.pic = Art.filled(small).toDataURL('image/png'); go('make', back);
-    }, 'go'), el('div.foot', button('Retour', () => go('make', back), 'link')));
   },
   async face({ back, then }) { // a photo, then the cartoon. then: 'king' puts it on the game of the evening, back goes on with the game being made
     const now = run, leave = () => then ? go('throne') : go('make', back);

@@ -46,18 +46,5 @@ const Art = (() => {
     g.drawImage(image, ...at);
     return c;
   }
-  // Paper inside the closed lines of a drawing: a round head becomes a real head and not a hoop
-  function filled(c) {
-    const n = c.width, g = c.getContext('2d'), d = g.getImageData(0, 0, n, n), out = new Uint8Array(n * n), todo = [];
-    const look = i => { if (!out[i] && d.data[i * 4 + 3] < 100) { out[i] = 1; todo.push(i); } };
-    for (let k = 0; k < n; k++) { look(k); look(n * (n - 1) + k); look(k * n); look(k * n + n - 1); }
-    while (todo.length) { const i = todo.pop(), x = i % n; if (x) look(i - 1); if (x < n - 1) look(i + 1); if (i >= n) look(i - n); if (i < n * (n - 1)) look(i + n); }
-    const paper = g.createImageData(n, n), under = document.createElement('canvas');
-    for (let i = 0; i < n * n; i++) if (!out[i]) paper.data.set([255, 250, 240, 255], i * 4);
-    under.width = under.height = n;
-    under.getContext('2d').putImageData(paper, 0, 0);
-    g.globalCompositeOperation = 'destination-over'; g.drawImage(under, 0, 0); g.globalCompositeOperation = 'source-over';
-    return c;
-  }
-  return { url, sticker, filled, INK, has: name => Object.hasOwn(PICTURES, name) };
+  return { url, sticker, INK, has: name => Object.hasOwn(PICTURES, name) };
 })();

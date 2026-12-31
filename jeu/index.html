@@ -40,9 +40,8 @@ label{display:grid;gap:6px;font-weight:700}
 #rank{display:grid;gap:10px}ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}ol li{display:grid;grid-template-columns:30px 1fr auto;gap:8px;padding:7px 0;border-top:3px solid var(--ink)}ol b{font-variant-numeric:tabular-nums}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cards button{display:grid;justify-items:center;align-content:start;gap:4px;padding:10px 8px 12px;line-height:1.1;border-radius:20px}.cards small{font:700 15px/1.2 "Barlow Semi Condensed",sans-serif;background:var(--ink);color:var(--bg);border-radius:12px;padding:2px 10px}.cards canvas{width:78%;aspect-ratio:1;object-fit:contain}
 .themes{margin-top:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.themes button{min-height:56px;padding:0;background:var(--c)!important}.themes [aria-pressed=true]{box-shadow:0 0 0 4px var(--bg),0 0 0 8px var(--ink)}
-#pad,#me{width:100%;max-width:340px;aspect-ratio:1;justify-self:center;align-self:center;border:3px solid var(--ink);border-radius:24px;background:#fffaf0;touch-action:none}
+#me{width:100%;max-width:340px;aspect-ratio:1;justify-self:center;align-self:center;border:3px solid var(--ink);border-radius:24px;background:#fffaf0;touch-action:none}
 #me{object-fit:cover;border-radius:50%;scale:-1 1}
-.inks{display:flex;justify-content:center;gap:9px}.inks button{width:46px;min-height:46px;padding:0;border-radius:50%;background:var(--c)!important}.inks [aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 7px var(--ink)}
 #qr{background:#fff;padding:14px;border:3px solid var(--ink);border-radius:20px;align-self:center;width:min(270px,72vw)}#qr svg{display:block;width:100%;height:auto}
 #toast{position:fixed;left:16px;right:16px;top:calc(14px + env(safe-area-inset-top));z-index:9;display:grid;justify-items:center;pointer-events:none}
 #toast span{background:var(--ink);color:var(--bg);font-weight:700;border-radius:16px;padding:11px 16px;text-align:center;animation:in .2s}#toast span:empty{display:none}
@@ -69,13 +68,18 @@ label{display:grid;gap:6px;font-weight:700}
 <div id="count"></div>
 </div>
 <div id="toast" role="status"><span></span></div>
+<script>
+// A phone keeps a copy of this page for ten minutes. If a newer one is online, take it at once
+window.VERSION = '3112c';
+fetch(`version.txt?${Date.now()}`, { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = v.trim(); if (/^\w{4,12}$/.test(v) && v !== VERSION && !location.search.includes(v)) location.replace(`${location.pathname}?v=${v}${location.hash}`); }).catch(() => {});
+</script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1" crossorigin="anonymous"></script>
-<script src="link.js?v=3112b"></script>
-<script src="art.js?v=3112b"></script>
-<script src="see.js?v=3112b"></script>
-<script src="games.js?v=3112b"></script>
-<script src="play.js?v=3112b"></script>
-<script src="app.js?v=3112b"></script>
+<script src="link.js?v=3112c"></script>
+<script src="art.js?v=3112c"></script>
+<script src="see.js?v=3112c"></script>
+<script src="games.js?v=3112c"></script>
+<script src="play.js?v=3112c"></script>
+<script src="app.js?v=3112c"></script>
 </body>
 </html>
