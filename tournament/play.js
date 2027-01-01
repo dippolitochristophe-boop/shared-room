@@ -20,7 +20,7 @@ const Play = (() => {
     run: { hand: false, top: .52, how: 'Ouvre la bouche : il saute. Plus longtemps, il saute plus haut.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
     zombie: { hand: false, top: .52, how: 'Ouvre la bouche pour sauter les packs de bière. Un fantôme arrive ? Ferme la bouche.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
     dive: { hand: false, top: .52, how: 'Bouche ouverte, il remonte. Bouche fermée, il descend. Évite les requins, et va respirer en haut.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
-    drive: { hand: false, top: .52, how: 'Penche-toi à gauche ou à droite pour changer de file. Une flèche ? Penche-toi et tiens bon.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
+    drive: { hand: false, top: .52, how: 'Penche-toi, la voiture tourne. Redresse-toi, elle va tout droit. Suis les flèches, évite les magasins.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
   };
   let engine = null, top = 0, stream = null, sound = null, turn = 0, closing = 0, numbers = '';
 
@@ -49,7 +49,7 @@ const Play = (() => {
   }
   const NOISES = {
     beep: () => note('square', 440, 440, .1, .12), start: () => note('square', 880, 880, .3, .14), take: () => note('sine', 260, 520, .09, .25), good: () => { note('sine', 520, 1100, .12, .25); note('sine', 780, 1560, .14, .16, .08); },
-    bell: () => [0, .16, .42, .58].forEach(t => note('sine', 1320, 1180, .14, .25, t)), miss: () => note('sawtooth', 260, 110, .25, .16), jump: () => note('sine', 240, 760, .18, .22), hit: () => { note('sawtooth', 200, 50, .35, .28); note('square', 90, 40, .3, .2); }, gone: () => note('sine', 900, 300, .2, .16),
+    miss: () => note('sawtooth', 260, 110, .25, .16), jump: () => note('sine', 240, 760, .18, .22), hit: () => { note('sawtooth', 200, 50, .35, .28); note('square', 90, 40, .3, .2); }, gone: () => note('sine', 900, 300, .2, .16),
     end: () => [523, 659, 784].forEach((f, i) => note('square', f, f, .2, .12, i * .12)), record: () => [523, 659, 784, 1047, 1319].forEach((f, i) => note('square', f, f, .22, .13, i * .11)),
   };
   const noise = name => NOISES[name]();
@@ -170,24 +170,6 @@ const Play = (() => {
   }
   function cone(c, x, y, u) { const l = Math.max(1.5, u * .03); box(c, x - u * .17, y - u * .07, u * .34, u * .07, 2, '#ff7a1a', l); shape(c, '#ff7a1a', [[x - u * .11, y - u * .07], [x - u * .03, y - u * .5], [x + u * .03, y - u * .5], [x + u * .11, y - u * .07]], l); shape(c, PAPER, [[x - u * .083, y - u * .2], [x - u * .055, y - u * .34], [x + u * .055, y - u * .34], [x + u * .083, y - u * .2]]); }
   function barrier(c, x, y, u) { const l = Math.max(1.5, u * .03); for (const k of [-1, 1]) box(c, x + k * u * .32 - u * .03, y - u * .5, u * .06, u * .5, 1, '#8b8580', l); box(c, x - u * .44, y - u * .55, u * .88, u * .24, u * .03, PAPER, l); for (const i of [-1, 0, 1]) shape(c, RED, [[x + u * (i * .28 - .1), y - u * .33], [x + u * (i * .28 - .01), y - u * .53], [x + u * (i * .28 + .11), y - u * .53], [x + u * (i * .28 + .02), y - u * .33]]); }
-  function signal(c, x, y, u, green) { const l = Math.max(1.5, u * .035); box(c, x - u * .3, y - u * 2.02, u * .6, u * 1.08, u * .12, '#2b2522', l); disc(c, x, y - u * 1.74, u * .21, green ? '#5b2420' : '#ff3b2b', l); disc(c, x, y - u * 1.23, u * .21, green ? '#3dff7a' : '#1f4a2c', l); if (!green) barrier(c, x, y, u); else shape(c, '#3dff7a', [[x - u * .24, y], [x, y - u * .2], [x + u * .24, y], [x, y - u * .07]]); }
-  function granny(c, x, y, u, t, way) {
-    const l = Math.max(1.5, u * .03), step = Math.sin(t * 5) * u * .06; c.save(); c.translate(x, y); c.scale(way, 1);
-    for (const k of [-1, 1]) box(c, k * step - u * .05, -u * .16, u * .11, u * .16, 2, '#6b3e16', l);
-    shape(c, '#8e4fc2', [[-u * .13, -u * .74], [u * .13, -u * .74], [u * .22, -u * .13], [-u * .22, -u * .13]], l); disc(c, -u * .13, -u * 1.06, u * .09, '#e9e6e2', l); disc(c, 0, -u * .9, u * .19, '#f3c39d', l);
-    c.beginPath(); c.arc(0, -u * .93, u * .2, Math.PI * .95, Math.PI * 1.9); c.closePath(); c.fillStyle = '#e9e6e2'; c.fill(); c.lineWidth = l; c.strokeStyle = INK; c.stroke(); disc(c, u * .08, -u * .88, u * .06, '#fff', l * .8);
-    c.beginPath(); c.moveTo(u * .1, -u * .58); c.lineTo(u * .36, -u * .56); c.lineTo(u * .4, -u * .1); c.lineWidth = l * 1.6; c.stroke(); box(c, u * .3, -u * .5, u * .28, u * .4, u * .04, '#2f8f5b', l); c.fillStyle = RED; c.fillRect(u * .31, -u * .34, u * .26, u * .06); c.fillRect(u * .42, -u * .49, u * .05, u * .38); disc(c, u * .44, -u * .05, u * .06, INK);
-    c.restore();
-  }
-  function tram(c, x, y, u, side) { // side: where its tail is. x: its middle, over two lanes
-    const l = Math.max(1.5, u * .035), w = u * 1.9, tail = u * 2.6; c.save(); c.translate(x, y); c.scale(-side, 1); // now it drives to the right
-    box(c, -w / 2 - tail, -u * 1.5, w + tail, u * 1.38, u * .16, PAPER, l); c.fillStyle = RED; c.fillRect(-w / 2 - tail + l, -u * .62, w + tail - l * 2, u * .34); for (let i = 0; i < 6; i++) box(c, w / 2 - u * (.5 + i * .68), -u * 1.3, u * (i ? .54 : .4), u * .5, u * .05, i ? '#9fd6e8' : '#d9f3ff', l);
-    for (const i of [1, 3, 4]) { disc(c, w / 2 - u * (.24 + i * .68), -u * .98, u * .12, '#f3c39d', l * .7); } disc(c, w / 2 - u * .1, -u * .45, u * .09, SUN, l); for (let i = 0; i < 4; i++) disc(c, w / 2 - u * (.35 + i * .95), -u * .07, u * .11, '#2b2522'); c.restore();
-  }
-  function cow(c, x, y, u) { const l = Math.max(1.5, u * .03); for (const i of [-.26, -.12, .12, .26]) box(c, x + u * i - u * .045, y - u * .28, u * .09, u * .28, 2, PAPER, l); box(c, x - u * .36, y - u * .7, u * .72, u * .48, u * .18, PAPER, l); disc(c, x - u * .16, y - u * .5, u * .11, INK); disc(c, x + u * .2, y - u * .4, u * .09, INK); for (const k of [-1, 1]) { shape(c, SUN, [[x + k * u * .1, y - u * .98], [x + k * u * .22, y - u * 1.1], [x + k * u * .17, y - u * .92]], l); disc(c, x + k * u * .25, y - u * .86, u * .09, PAPER, l, u * .05); } box(c, x - u * .17, y - u * .98, u * .34, u * .42, u * .13, PAPER, l); disc(c, x, y - u * .62, u * .17, '#ff9fb8', l, u * .1); for (const k of [-1, 1]) { disc(c, x + k * u * .07, y - u * .62, u * .022, INK); disc(c, x + k * u * .08, y - u * .82, u * .035, INK); } }
-  function bath(c, x, y, u, t) { const l = Math.max(1.5, u * .03); for (const k of [-1, 1]) disc(c, x + k * u * .28, y - u * .05, u * .06, SUN, l); for (const [a, r] of [[-.25, .1], [-.1, .13], [.06, .11], [.22, .12]]) disc(c, x + u * a, y - u * .58, u * r, '#e8f8ff', l); c.beginPath(); c.moveTo(x - u * .44, y - u * .55); c.lineTo(x + u * .44, y - u * .55); c.quadraticCurveTo(x + u * .42, y - u * .08, x + u * .22, y - u * .08); c.lineTo(x - u * .22, y - u * .08); c.quadraticCurveTo(x - u * .42, y - u * .08, x - u * .44, y - u * .55); c.fillStyle = '#ff9fc4'; c.fill(); c.lineWidth = l; c.strokeStyle = INK; c.stroke(); disc(c, x + u * .1, y - u * (.74 + Math.sin(t * 4) * .03), u * .1, SUN, l); shape(c, '#ff7a1a', [[x + u * .18, y - u * .76], [x + u * .28, y - u * .73], [x + u * .18, y - u * .69]], l * .7); }
-  function sofa(c, x, y, u) { const l = Math.max(1.5, u * .03); box(c, x - u * .38, y - u * .72, u * .76, u * .5, u * .12, '#2f9e7a', l); box(c, x - u * .34, y - u * .36, u * .68, u * .24, u * .06, '#4fd6a2', l); for (const k of [-1, 1]) { box(c, x + k * u * .38 - u * .09, y - u * .5, u * .18, u * .42, u * .08, '#2f9e7a', l); disc(c, x + k * u * .36, y - u * .03, u * .04, '#6b3e16', l); } box(c, x - u * .03, y - u * .6, u * .24, u * .22, u * .05, SUN, l); }
-  const ODD = [cow, bath, sofa];
   function bubble(c, words, x, y, wide, px, to) { // x: its right side, y: its top, to: who speaks. Cuts the words into lines
     c.font = `400 ${px}px "Bagel Fat One",Impact,sans-serif`; const lines = ['']; for (const w of words.split(/\s+/)) { const more = `${lines.at(-1)} ${w}`.trim(); if (c.measureText(more).width > wide - px && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = more; }
     const shown = lines.slice(0, 4), w = Math.min(wide, Math.max(...shown.map(n => c.measureText(n).width)) + px * 1.2), h = shown.length * px * 1.12 + px * .7, m = x - w / 2, k = to[0], tail = [[k - px * .45, y + h - 5], to, [k + px * .45, y + h - 5]];
@@ -394,112 +376,109 @@ const Play = (() => {
         },
       };
     },
-    // d: how far ahead a thing is, 0 at the car. x: -1, 0 or 1 for the three lanes. A row: what comes at one distance, lanes: those it blocks
+    // d: how far ahead a thing is, 0 at the car. x: across the road, 0 in its middle, 1.5 at its edge. s.gone: where the car is along the road
     drive(s, me, pack) {
-      const FAR = 14, near = d => 3 / (3 + Math.max(d, -1.5)), CRY = { cones: 'Les travaux !', lights: 'Feu rouge !', granny: 'Pardon madame !', tram: 'Ding ding !' }, ODDLY = ['Meuh !', 'Le bain est prêt !', 'Pause canapé !'], PLEA = ['Tu m’emmènes ?', 'Allô ?', 'Sérieux ?', 'Je t’ai vu !', 'Je le dis à maman !'];
-      const pace = () => Math.min(6, 3.3 + s.t * .045) * (1 - s.slow * .5), stage = () => s.score < 90 ? 0 : s.score < 200 ? 1 : 2, hard = k => k === 'lights' || k === 'tram';
-      const fresh = () => Object.assign(s, { lane: 0, x: 0, gone: 0, list: [], turn: null, swing: null, crash: null, lives: 3, safe: 0, slow: 0, known: [], free: 0, next: 0, plan: 'cones', corner: 42, turns: 0, rides: 0, ride: 20 });
-      Object.assign(s, { far: 0, armed: true, side: 0, tried: [], bag: [], lit: 0 }); fresh();
-      // How far to lean, in widths of the face. Less when the head would leave the picture
-      const reach = side => clamp(((side > 0 ? 1 - s.zero.x : s.zero.x) - .04) / s.zero.w - .5, .22, .4);
-      const lean = () => { const side = Math.sign(me.lean); return side && Math.abs(me.lean) > reach(side) ? side : 0; }, middle = () => Math.abs(me.lean) < reach(Math.sign(me.lean) || 1) / 2;
-      const pick = () => { // a new one comes alone the first time
-        const all = [['cones', 0], ['lights', 18], ['granny', 45], ['tram', 75], ['odd', 200]].filter(([, from]) => s.score >= from).map(([k]) => k), news = all.find(k => !s.known.includes(k));
-        if (news) return news;
-        const at = stage(), many = at === 2 ? ['odd', 'odd', 'odd', 'granny', 'lights', 'tram', 'cones'] : at === 1 ? ['cones', 'cones', 'cones', 'lights', 'tram', 'granny'] : ['cones', 'lights', 'lights', 'granny', 'tram'];
-        return many.filter(k => all.includes(k))[Math.floor(Math.random() * many.filter(k => all.includes(k)).length)];
-      };
-      const gap = () => pace() * (Math.max(1.2, 1.95 - s.t * .01) + rnd(0, .4) + (hard(s.plan) || stage() ? .4 : 0) + (s.known.includes(s.plan) ? 0 : .7)); // enough to lean, come back and lean again
-      function add(d) {
-        const kind = s.plan, first = !s.known.includes(kind), lanes = [-1, 0, 1], two = hard(kind) || !first && stage() > 0 && kind !== 'granny' && Math.random() < .55;
-        const aimed = Math.random() < .85, may = lanes.filter(l => (kind !== 'tram' || l) && !(aimed && l === s.lane)), free = may[Math.floor(Math.random() * may.length)]; // always one free lane, and mostly not the one where the car is: who does not move does not go far
-        const row = { kind, d, free, way: Math.random() < .5 ? 1 : -1, what: Math.floor(Math.random() * 3), lanes: two ? lanes.filter(l => l !== free) : [aimed ? s.lane : Math.floor(rnd(-1, 2))] };
-        if (kind === 'tram') { row.way = -free; noise('bell'); flash('Ding ding !'); }
-        if (first) s.known.push(kind);
-        s.list.push(row); s.plan = pick(); s.next = gap();
-      }
-      function shopAhead() {
+      const FAR = 30, near = d => 3 / (3 + Math.max(d, -1.5)), END = 5.5; // END: how far after the fork the shop stands
+      const pace = () => Math.min(17, 7 + s.t * .14) * (1 - s.slow * .5);
+      const fresh = () => Object.assign(s, { x: 0, wheel: 0, gone: 0, list: [], fork: null, crash: null, lives: 3, safe: 0, slow: 0, next: .1, started: false, forks: 0, corner: 9, sky: 0, rub: 0 });
+      Object.assign(s, { tried: 0, held: 0, bag: [] }); fresh();
+      // How far to lean for the whole wheel, in widths of the face. Less when the head would leave the picture
+      const reach = side => clamp(((side > 0 ? 1 - s.zero.x : s.zero.x) - .04) / s.zero.w - .5, .22, .42);
+      const lean = () => { const side = Math.sign(me.lean) || 1; return side * clamp((Math.abs(me.lean) - .07) / (reach(side) - .07), 0, 1); };
+      // The bends: small at the start, then stronger. After a fork the good road turns away from the shop
+      const bend = w => { const e = s.fork ? w - s.fork.at : -99, calm = s.fork ? clamp(Math.abs(e - 2) / 12 - .5, 0, 1) : 1; return clamp((w - 4) / 50, 0, 1) * calm * (Math.sin(w / 15) * .085 + Math.sin(w / 6.7 + 1) * .03) + (e > 0 && e < 8 ? s.fork.side * .32 * Math.sin(e * Math.PI / 8) : 0); };
+      function announce() {
         if (!s.bag.length) { s.bag = [...shops].sort(() => Math.random() - .5); if (s.bag.length > 1 && s.bag.at(-1) === s.shop) s.bag.reverse(); }
-        s.shop = s.bag.pop(); const side = Math.random() < .5 ? -1 : 1;
-        s.turn = { d: FAR + pace() * 1.2, side, hold: 0, ok: false, shop: s.shop, pics: front(s.shop) }; flash(side > 0 ? 'Tourne à droite !' : 'Tourne à gauche !'); noise('beep');
+        s.shop = s.bag.pop(); const side = s.x > .3 ? -1 : s.x < -.3 ? 1 : Math.random() < .5 ? -1 : 1; // mostly the other side: something has to be done
+        s.fork = { at: s.gone + Math.max(FAR, pace() * 2.6), side, shop: s.shop, pics: front(s.shop) }; s.forks++; flash(side > 0 ? 'À droite !' : 'À gauche !'); noise('beep');
       }
-      const after = () => { s.turn = null; s.list = []; s.lane = s.x = 0; s.armed = false; s.side = 0; s.turns++; s.corner = s.gone + Math.max(26, 50 - s.turns * 5) + rnd(0, 8); s.plan = pick(); add(Math.max(8, pace() * 2.4)); }; // the next straight road
-      const open = () => s.turn && !s.swing && !s.crash && !s.list.some(o => o.d > -.3); // the moment when a lean is a turn
+      const slide = (w, v) => clamp(bend(w) * v * 1.3, -.8, .8), drifted = far => { const v = pace(); let x = s.x; for (let i = 0; i < far; i++) x = clamp(x - slide(s.gone + i, v) / v, -1.55, 1.55); return x; }; // where the car would be if nobody steered
       const lost = words => { s.lives--; s.slow = 1; noise('hit'); navigator.vibrate?.(150); if (words) flash(words); };
 
       // ---- The picture ----
-      const at = (x, d, X, H) => { const q = near(d), u = Math.min(X * .31, H * .5) * q; return [X / 2 + (x - s.x * .35) * u, H * .34 + H * .61 * q, u]; };
-      function street(X, H, end, turn) { // the sky, the houses and the road, until the distance end
-        const now = stage(), sky = ['#8fd8f0', '#f6c98b', '#c9a2ff'][now], top = H * .34, P = (x, d) => at(x, d, X, H).slice(0, 2);
-        g.fillStyle = sky; g.fillRect(-X, 0, X * 3, H); disc(g, X * .8, H * .17, H * .07, now === 2 ? '#ff9fc4' : SUN); g.fillStyle = ['#7cc47f', '#b9a37c', '#ff9fc4'][now]; g.fillRect(-X, top, X * 3, H); if (!turn) { g.save(); if (now === 2) { g.translate(X / 2, top - H * .2); g.rotate(Math.PI); perron(g, 0, 0, H * .2); } else perron(g, X / 2, top + 3, H * .2); g.restore(); }
-        const e = Math.min(end, 40);
-        shape(g, '#cfc6b8', [P(-1.85, e), P(1.85, e), P(1.85, -1.4), P(-1.85, -1.4)]); shape(g, '#4b4a52', [P(-1.5, e), P(1.5, e), P(1.5, -1.4), P(-1.5, -1.4)]);
-        g.fillStyle = PAPER; for (const x of [-.5, .5]) for (let d = 14 - s.far % 2; d > -2; d -= 2) if (d + .9 < e) { const [a, b, u] = at(x, d, X, H), [m, n, v] = at(x, d + .9, X, H); g.beginPath(); g.moveTo(a - u * .03, b); g.lineTo(a + u * .03, b); g.lineTo(m + v * .03, n); g.lineTo(m - v * .03, n); g.fill(); }
-        const first = Math.floor(s.far / 2.4); for (let i = first + 6; i >= first; i--) { const d = i * 2.4 - s.far + .6; if (d > e - .5) continue; for (const k of [-1, 1]) { const [x, y, u] = at(k * 2.75, d, X, H), h = u * (1.7 + (i * 7 + k + 1) % 4 * .28), w = u * 1.6; if (x + k * -w / 2 > X || x + w / 2 < 0) continue; const l = Math.max(1.5, u * .03), c = [['#c4593f', '#e0a95c', '#a8482f', '#d9c3a0'], ['#b06a4a', '#c9a777', '#8f6a52', '#d9c3a0'], ['#4fd6a2', '#ffcf4d', '#ff7fa8', '#6fb8ff']][now][(i * 3 + k + 1) % 4]; box(g, x - w / 2, y - h, w, h, 1, c, l); shape(g, '#5b4a52', [[x - w * .54, y - h], [x, y - h - u * .5], [x + w * .54, y - h]], l); g.fillStyle = '#d9f3ff'; for (const a of [-.3, .08]) for (const b of [.2, .55]) g.fillRect(x + w * a, y - h * (1 - b), w * .22, h * .2); } }
+      let way = [0], from = 0; // how far the road has moved to the side, every half step ahead
+      const plan = () => { way = [0]; from = bend(s.gone); for (let i = 0, a = 0, x = 0; i < FAR * 2 + 4; i++) { a += bend(s.gone + i / 2) / 2; x += a / 2; way.push(x); } };
+      const off = d => { if (d <= 0) return from * d * d / 2; const i = Math.min(way.length - 2, Math.floor(d * 2)), k = d * 2 - i; return way[i] + (way[i + 1] - way[i]) * k; };
+      const dead = d => { const f = s.fork.at - s.gone, e = d - f; return off(f) + (off(f + .5) - off(f)) * 2 * e - s.fork.side * .075 * e * e; }; // the branch that ends in the shop
+      const at = (x, d, X, H, road = off) => { const q = near(d), u = Math.min(X * .33, H * .52) * q; return [X / 2 + (x - s.x * .55 + road(d)) * u, H * .32 + H * .62 * q, u]; };
+      const band = (a, b, d, e, X, H, colour, road = off) => { const [x, y, u] = at(0, d, X, H, road), [m, n, v] = at(0, e, X, H, road); shape(g, colour, [[x + a * u, y + .6], [x + b * u, y + .6], [m + b * v, n], [m + a * v, n]]); };
+      function street(X, H) {
+        const top = H * .32, f = s.fork ? s.fork.at - s.gone : 99; g.fillStyle = '#8fd8f0'; g.fillRect(-20, 0, X + 40, H); disc(g, X * .78 - s.sky * 6, H * .16, H * .07, SUN); perron(g, X / 2 - s.sky * 26, top + 4, H * .19); g.fillStyle = '#6db873'; g.fillRect(-20, top, X + 40, H);
+        for (let w = Math.floor(s.gone) + FAR; w >= s.gone - 2; w--) { // one piece of road after the other, from far to near. Two colours that alternate: this is what gives the speed
+          const d = Math.max(-1.4, w - s.gone), e = w + 1 - s.gone, odd = w >> 1 & 1; if (e < -1.3) continue;
+          const y = at(0, d, X, H)[1], n = at(0, e, X, H)[1]; g.fillStyle = odd ? '#7cc47f' : '#62ad69'; g.fillRect(-20, n, X + 40, y - n + 1);
+          if (d >= f && d < f + END) { band(-1.5, 1.5, d, e, X, H, odd ? '#8a6f6a' : '#7d625e', dead); }
+          band(-1.68, 1.68, d, e, X, H, odd ? RED : PAPER); band(-1.5, 1.5, d, e, X, H, odd ? '#4b4a52' : '#54535c');
+          if (odd && !(f < d + 1 && f > d - 4)) for (const x of [-.5, .5]) band(x - .035, x + .035, d, e, X, H, PAPER);
+        }
+        if (s.fork) for (const e of [3, 6, 9, 12]) { const d = f - e; if (d > -1 && d < FAR) { const k = s.fork.side * .75, p = (x, z) => at(k + x, d + z, X, H).slice(0, 2); shape(g, '#3dff7a', [p(-.34, 0), p(0, 1.1), p(.34, 0), p(0, .45)]); } } // the good side, painted on the road
       }
-      function corner(X, H) { // the road that crosses, and the shop in front
-        const { d, pics, side, ok: good } = s.turn, [x, y, u] = at(0, d, X, H), [, back, v] = at(0, d + 1, X, H);
-        g.fillStyle = '#a8705a'; g.fillRect(-X, back - v * 1.9, X * 3, v * 1.9); g.fillStyle = INK; g.fillRect(-X, back - v * 1.9 - 3, X * 3, 4); g.fillStyle = '#4b4a52'; g.fillRect(-X, back, X * 3, y - back); g.fillStyle = '#cfc6b8'; g.fillRect(-X, back - 2, X * 3, Math.max(3, v * .12));
-        const w = v * 4, h = w * 500 / 640; g.drawImage(pics[Math.floor(s.all * 4) % 2], X / 2 - s.x * .35 * v - w / 2, back - h * .995, w, h);
-        if (s.crash) return;
-        const r = Math.min(X * .11, H * .13), ax = X / 2 + side * X * .36, ay = H * .78, k = good ? '#3dff7a' : Math.sin(s.all * 12) > -.3 ? SUN : PAPER, push = Math.sin(s.all * 9) * r * .12 * side;
-        disc(g, ax, ay, r * 1.06, INK); if (s.turn.hold) { g.beginPath(); g.arc(ax, ay, r * 1.02, -1.57, -1.57 + 6.28 * Math.min(1, s.turn.hold / .5)); g.lineWidth = r * .16; g.strokeStyle = '#3dff7a'; g.stroke(); }
-        shape(g, k, [[-.62, -.2], [.02, -.2], [.02, -.56], [.72, 0], [.02, .56], [.02, .2], [-.62, .2]].map(([a, b]) => [ax + push + a * r * side, ay + b * r]), 3);
+      function house(w, k, X, H) {
+        const d = w * 3 - s.gone, [x, y, u] = at(k * 2.95, d, X, H), h = u * (1.9 + (w * 7 + k + 1) % 4 * .35), a = u * 1.7, l = Math.max(1.5, u * .03); if (x - a > X || x + a < 0) return;
+        box(g, x - a / 2, y - h, a, h, 1, ['#c4593f', '#e0a95c', '#a8482f', '#d9c3a0'][(w * 3 + k + 1) % 4], l); shape(g, '#5b4a52', [[x - a * .54, y - h], [x, y - h - u * .5], [x + a * .54, y - h]], l); g.fillStyle = '#d9f3ff'; for (const m of [-.3, .08]) for (const b of [.2, .55]) g.fillRect(x + a * m, y - h * (1 - b), a * .22, h * .2);
+      }
+      function lamp(w, k, X, H) { const [x, y, u] = at(k * 1.86, w * 3 + 1.5 - s.gone, X, H), l = Math.max(2, u * .07); g.fillStyle = INK; g.fillRect(x - l / 2, y - u * 1.75, l, u * 1.75); g.fillRect(k > 0 ? x - u * .42 : x, y - u * 1.75, u * .42, l); disc(g, x - k * u * .42, y - u * 1.68, u * .11, SUN, l * .5); }
+      function shopfront(X, H) {
+        const f = s.fork.at - s.gone, [x, y, u] = at(0, f + END, X, H, dead), w = u * 4.7; g.drawImage(s.fork.pics[Math.floor(s.all * 4) % 2], x - w / 2, y - w * 500 / 640 * .995, w, w * 500 / 640);
+      }
+      function board(X, H) { // the big arrow between the two roads
+        const d = s.fork.at - s.gone + 3.6, [a, y, u] = at(0, d, X, H), b = at(0, d, X, H, dead)[0], x = (a + b) / 2, r = u * .68 * (1 + Math.sin(s.all * 12) * .05), k = s.fork.side, l = Math.max(2, u * .05);
+        g.fillStyle = INK; g.fillRect(x - l, y - u * .6, l * 2, u * .6); box(g, x - r, y - u * .5 - r * 1.1, r * 2, r * 1.1, r * .12, '#3dff7a', l); shape(g, INK, [[-.62, -.14], [.05, -.14], [.05, -.4], [.7, 0], [.05, .4], [.05, .14], [-.62, .14]].map(([m, n]) => [x + m * r * k, y - u * .5 - r * .55 + n * r]));
       }
       function thing(o, X, H) {
-        if (o.kind === 'hitch') { const [x, y, u] = at(o.x, o.d, X, H); box(g, x - u * .17, y - u * .62, u * .34, u * .62, u * .1, '#ff7fa8', Math.max(1.5, u * .03)); const way = -Math.sign(o.x); g.lineCap = 'round'; for (const [w, k] of [[.16, INK], [.1, '#f0b48c']]) { g.beginPath(); g.moveTo(x + way * u * .12, y - u * .5); g.lineTo(x + way * u * .42, y - u * .62); g.lineTo(x + way * u * .42, y - u * .78); g.lineWidth = u * w; g.strokeStyle = k; g.stroke(); } put(g, pack.catch.pic, x, y - u * .92, u * .78, Math.sin(s.all * 4) * .08); if (u > 20 && o.d > 0) { const px = clamp(u * .28, 13, 24); g.font = `400 ${px}px "Bagel Fat One",Impact,sans-serif`; const w = g.measureText(o.says).width / 2 + 10; text(g, o.says, clamp(x, w, X - w), y - u * 1.45, px, PAPER, 4); } return; }
-        const draw = (x, y, u, lane) => { if (o.kind === 'cones') { if (o.what) for (const k of [-.3, 0, .3]) cone(g, x + k * u, y, u); else barrier(g, x, y, u); } else if (o.kind === 'granny') granny(g, x, y, u * 1.05, s.all, o.way); else if (o.kind === 'odd') ODD[(o.what + lane + 1) % 3](g, x, y, u * 1.05, s.all); };
-        const thrown = (x, y, u, f) => { if (!o.hit) return f(x, y, u); g.save(); g.translate(x + o.away * o.hit * X * .9, y - Math.sin(Math.min(1, o.hit * 1.2) * Math.PI) * H * .5); g.rotate(o.away * o.hit * 7); f(0, u * .4, u); g.restore(); };
-        if (o.kind === 'lights') { const [a, b, u] = at(-1.5, o.d, X, H), [c] = at(1.5, o.d, X, H), l = Math.max(2, u * .05); g.fillStyle = INK; g.fillRect(a, b - u * 2.02, c - a, l * 1.5); for (const x of [a, c]) g.fillRect(x - l / 2, b - u * 2.02, l, u * 2.02); for (const k of [-1, 0, 1]) { const [x, y] = at(k, o.d, X, H); if (k === o.free) signal(g, x, y, u, true); else thrown(x, y, u, (m, n) => signal(g, m, n, u, false)); } return; }
-        if (o.kind === 'tram') { const [, y, u] = at(0, o.d, X, H), slide = clamp((o.d - 7.5) / 5, 0, 1) * 4, [x] = at(o.way * (.5 + slide), o.d, X, H); g.fillStyle = '#8b8580'; for (const k of [.06, -.05]) g.fillRect(-X, y - u * k, X * 3, Math.max(1.5, u * .03)); thrown(x, y, u, (m, n) => tram(g, m, n, u, o.way)); return; }
-        for (const lane of o.lanes) { const [x, y, u] = at(o.kind === 'granny' ? walk(o) : lane, o.d, X, H); thrown(x, y, u, (m, n, v) => draw(m, n, v, lane)); }
+        const d = o.at - s.gone; let [x, y, u] = at(o.x, d, X, H); g.save();
+        if (o.hit) { g.translate(x + o.away * o.hit * X * .9, y - Math.sin(Math.min(1, o.hit * 1.2) * Math.PI) * H * .5); g.rotate(o.away * o.hit * 7); x = 0; y = u * .4; }
+        if (o.wide) { barrier(g, x - u * .43, y, u); barrier(g, x + u * .43, y, u); } else for (const k of [-.26, 0, .26]) cone(g, x + k * u, y, u * 1.1); g.restore();
       }
-      const walk = o => o.lanes[0] - o.way * o.d * .085; // the granny is in her lane when the car arrives
       function window_broken(X, H) { // the car in the shop
-        const t = s.crash.t, x = X / 2, y = H * .93, u = Math.min(X * .27, H * .42), jolt = Math.max(0, 1 - t * 3) * 9 * Math.sin(t * 90);
+        const t = s.crash.t, v = Math.min(X * .33, H * .52) * .75, w = v * 4, back = H * .79; g.fillStyle = '#8fd8f0'; g.fillRect(-20, 0, X + 40, H); g.fillStyle = '#a8705a'; g.fillRect(-20, back - v * 1.9, X + 40, v * 1.9); g.fillStyle = '#7d625e'; g.fillRect(-20, back, X + 40, H); g.fillStyle = '#cfc6b8'; g.fillRect(-20, back, X + 40, v * .12);
+        g.drawImage(s.fork.pics[Math.floor(s.all * 4) % 2], X / 2 - w / 2, back - w * 500 / 640 * .995, w, w * 500 / 640);
+        const x = X / 2, y = H * .93, u = Math.min(X * .27, H * .42), jolt = Math.max(0, 1 - t * 3) * 9 * Math.sin(t * 90);
         shape(g, '#1b1210', Array.from({ length: 18 }, (_, i) => { const a = i / 18 * 6.28, r = u * (i % 2 ? .72 : 1.12); return [x + Math.cos(a) * r, y - u * .55 + Math.sin(a) * r * .85]; }), 5); car(g, pack.run.pic, x + jolt, y, u, s.all, .25);
         for (let i = 0; i < 9; i++) { const a = i * 2.4, r = u * (.5 + t * 2.2), sx = x + Math.cos(a) * r, sy = y - u * .5 + Math.sin(a) * r * .6 + t * t * H * .5; shape(g, '#d9f3ff', [[sx, sy - 11], [sx + 9, sy + 6], [sx - 8, sy + 4]], 2); }
-        const r = Math.min(X * .075, H * .075), kx = X * .84, ky = H - r * 2.1; if (t > .25) { keeper(g, kindOf(s.turn.shop.name), kx, ky, r, s.all); bubble(g, s.turn.shop.says, X * .95, H * .17, X * .9, Math.min(27, X * .063), [kx, ky - r * 2.1]); }
+        const r = Math.min(X * .075, H * .075), kx = X * .84, ky = H - r * 2.1; if (t > .25) { keeper(g, kindOf(s.fork.shop.name), kx, ky, r, s.all); bubble(g, s.fork.shop.says, X * .95, H * .17, X * .9, Math.min(27, X * .063), [kx, ky - r * 2.1]); }
       }
-      function steering(X, Y) { // over the camera: shoulders that lean, a wheel that turns, a mark on each side
-        const z = place({ ...s.zero, vx: 0, vy: 0 }, X, Y), w = z.w, a = clamp(me.sway, -.8, .8), on = lean(), y = Math.min(Y - 104, me.y + w * .98), pull = s.turn && open() ? s.turn.side : 0;
-        for (const k of [-1, 1]) { const r = clamp(w * .2, 20, 32), x = clamp(z.x + k * (reach(k) + .56) * w, r + 8, X - r - 8), lit = on === k, want = pull === k || s.phase === 'try' && s.want === k; disc(g, x, z.y, r * (lit ? 1.25 : want ? 1.05 + Math.sin(s.all * 10) * .12 : 1), lit ? '#3dff7a' : want ? SUN : '#1c120c99', 5); shape(g, lit || want ? INK : PAPER, [[x - k * r * .35, z.y - r * .5], [x + k * r * .5, z.y], [x - k * r * .35, z.y + r * .5]]); }
-        g.save(); g.translate(me.x, y); g.rotate(a * .45); g.lineCap = g.lineJoin = 'round'; for (const [n, k] of [[20, INK], [10, on ? '#3dff7a' : PAPER]]) { g.beginPath(); g.moveTo(-w * 1.02, w * .3); g.quadraticCurveTo(-w * .95, 0, -w * .5, 0); g.lineTo(w * .5, 0); g.quadraticCurveTo(w * .95, 0, w * 1.02, w * .3); g.lineWidth = n; g.strokeStyle = k; g.stroke(); }
-        g.rotate(a * 2.2); const r = clamp(w * .27, 24, 44); disc(g, 0, 0, r + 5, INK); for (const [n, k] of [[13, INK], [8, on ? '#3dff7a' : SUN]]) { g.lineWidth = n; g.strokeStyle = k; g.beginPath(); g.arc(0, 0, r - 3, 0, 7); for (const q of [0, 2.1, 4.2]) { g.moveTo(0, 0); g.lineTo(Math.cos(q + .52) * (r - 3), Math.sin(q + .52) * (r - 3)); } g.stroke(); } g.restore();
+      function steering(X, Y) { // over the camera: a wheel that turns with the player, and the side where the car goes
+        const turn = lean(), r = clamp(me.w * .24, 28, 40), x = X / 2, y = Y - 84 - r, want = s.phase === 'try' ? s.want : s.fork && s.fork.at > s.gone ? s.fork.side : 0;
+        for (const k of [-1, 1]) { const on = Math.max(0, turn * k), m = x + k * (r + 42), z = 15 + on * 10; shape(g, on > .05 ? '#3dff7a' : want === k ? SUN : '#fffaf0aa', [[m - k * z * .6, y - z], [m + k * z * .8, y], [m - k * z * .6, y + z]], 5); }
+        g.save(); g.translate(x, y); g.rotate(turn * 1.5); g.lineCap = 'round'; for (const [n, c] of [[17, INK], [9, Math.abs(turn) > .05 ? '#3dff7a' : PAPER]]) { g.lineWidth = n; g.strokeStyle = c; g.beginPath(); g.arc(0, 0, r, 0, 7); for (const q of [0, Math.PI, Math.PI / 2]) { g.moveTo(0, 0); g.lineTo(Math.cos(q) * r, Math.sin(q) * r); } g.stroke(); } disc(g, 0, 0, r * .26, RED, 5); g.restore();
       }
 
       return {
-        ready() { fresh(); s.armed = false; },
+        ready: fresh,
         step(dt, real) {
-          const now = lean(); if (middle() || now && now === -s.side) s.armed = true;
-          const turning = real && open();
-          if (now && s.armed && !turning && !s.swing && !s.crash) { s.armed = false; s.side = now; const was = s.lane; s.lane = clamp(s.lane + now, -1, 1); if (s.lane !== was) noise('jump'); if (!real && !s.tried.includes(now)) s.tried.push(now); }
-          s.x += (s.lane - s.x) * (1 - Math.exp(-dt * 13)); s.safe = Math.max(0, s.safe - dt); s.slow = Math.max(0, s.slow - dt * .8);
-          if (!real) { s.far += dt * 3; s.want = s.tried.includes(1) ? s.tried.includes(-1) ? 0 : -1 : 1; if (s.tried.length === 2 && middle()) s.done = true; return; }
-          if (s.crash) { if ((s.crash.t += dt) > 1.7) { if (s.lives <= 0) { s.over = true; return; } s.swing = { t: .5, side: s.turn.side, half: true }; s.crash = null; s.safe = 1.5; after(); } return; }
-          if (s.swing) { s.swing.t += dt / .75; if (s.swing.t >= .5 && !s.swing.half) { s.swing.half = true; after(); } if (s.swing.t >= 1) s.swing = null; return; }
-          const v = s.turn ? Math.min(pace(), 4.6) : pace(); s.far += v * dt; s.gone += v * dt; s.score = Math.floor(s.gone * 1.6);
-          for (const o of s.list) { o.d -= v * dt; if (o.hit) o.hit += dt; }
-          s.list = s.list.filter(o => o.d > -1.4 && !(o.hit > 1));
-          for (const o of s.list) if (o.kind !== 'hitch' && !o.hit && !s.safe && o.d < .25 && o.d > -.3 && (o.kind === 'granny' ? Math.abs(walk(o) - s.x) < .6 : o.lanes.some(l => Math.abs(l - s.x) < .55))) { o.hit = .01; o.away = s.x > 0 ? -1 : 1; s.safe = 1.5; lost(CRY[o.kind] ?? ODDLY[(o.what + Math.round(s.x) + 1) % 3]); if (s.lives <= 0) { s.over = true; return; } }
-          if (s.turn) {
-            s.turn.d -= v * dt;
-            if (turning) { s.lane = 0; if (!s.turn.ok) { s.turn.hold = now === s.turn.side ? s.turn.hold + dt : Math.max(0, s.turn.hold - dt * 2); if (s.turn.hold >= .5) { s.turn.ok = true; noise('good'); flash('Bien joué !'); } } }
-            if (s.turn.ok && s.turn.d < 1.6) { s.swing = { t: 0, side: s.turn.side, half: false }; noise('gone'); } else if (s.turn.d < .2) { s.crash = { t: 0 }; lost(''); $('flash').replaceChildren(); }
-          } else if ((s.next -= v * dt) < 0) { if (s.gone > s.corner) shopAhead(); else add(FAR); }
-          if (!s.turn && s.gone > s.ride) { s.list.push({ kind: 'hitch', d: FAR, x: Math.random() < .5 ? -1.72 : 1.72, says: PLEA[Math.min(s.rides++, PLEA.length - 1)] }); s.ride = s.gone + rnd(38, 55); }
+          const turn = lean(), v = real ? pace() * (1 - s.rub * .35) : 7, f = s.fork;
+          if (Math.abs(me.lean) < .1) s.zero.x += me.lean * s.zero.w * dt * .4; // who sits down a little differently still drives straight
+          s.wheel += (turn - s.wheel) * (1 - Math.exp(-dt * 16)); s.safe = Math.max(0, s.safe - dt); s.slow = Math.max(0, s.slow - dt * .8);
+          if (s.crash) { if ((s.crash.t += dt) > 1.7) { if (s.lives <= 0) { s.over = true; return; } s.x = f.side * .7; s.gone = f.at + 9; s.crash = s.fork = null; s.safe = 1.5; s.next = 1; } return; }
+          s.gone += v * dt; s.sky += bend(s.gone) * v * dt; s.sky *= 1 - dt * .15;
+          s.x += s.wheel * (2.3 + v * .07) * dt - slide(s.gone, v) * dt; // in a bend the car slides outwards: lean into it
+          const edge = Math.abs(s.x) > 1.4; s.x = clamp(s.x, -1.55, 1.55); s.rub += ((edge ? 1 : 0) - s.rub) * Math.min(1, dt * 6);
+          if (!real) { s.want = s.tried ? -1 : 1; s.held = turn * s.want > .4 ? s.held + dt : 0; if (s.held > .35) { s.held = 0; if (s.tried++) s.done = true; else noise('good'); } return; }
+          s.far = (s.far ?? 0) + v * dt; if (s.t < dt * 1.5) s.far = 0; s.score = Math.floor(s.far * .7);
+          for (const o of s.list) { const d = o.at - s.gone; if (o.hit) o.hit += dt; else if (!s.safe && d < .3 && d > -.5 && Math.abs(o.x - s.x) < (o.wide ? 1.12 : .66)) { o.hit = .01; o.away = o.x > s.x ? 1 : -1; s.safe = 1.5; lost(o.wide ? 'Les travaux !' : 'Aïe !'); if (s.lives <= 0) { s.over = true; return; } } }
+          s.list = s.list.filter(o => o.at > s.gone - 1.4 && !(o.hit > 1));
+          if (f) {
+            if (!f.passed && f.at <= s.gone) { if (s.x * f.side > 0) { f.passed = true; noise('good'); } else { s.crash = { t: 0 }; s.list = []; lost(''); $('flash').replaceChildren(); return; } }
+            if (s.gone > f.at + 9) { s.fork = null; s.next = .2; s.corner = s.t + Math.max(5.5, 9 - s.forks * .4) + rnd(0, 2); }
+          } else if ((s.next -= dt) < 0) {
+            if (s.t > s.corner) announce();
+            else { const wide = s.score > 60 && Math.random() < .4, far = s.started ? FAR : 15, x = Math.random() < .85 ? clamp(drifted(far), -1.1, 1.1) : rnd(-1.1, 1.1); s.started = true; s.list.push({ at: s.gone + far, wide, x: wide ? (x > 0 ? .62 : -.62) : x }); s.next = rnd(1.15, Math.max(1.5, 2.2 - s.t * .012)); }
+          }
         },
-        hint: () => s.phase === 'try' ? !s.armed && !middle() ? 'Reviens au milieu' : s.want === 1 ? 'Penche-toi à droite' : s.want === -1 ? 'Penche-toi à gauche' : 'Reviens au milieu' : s.crash || s.swing ? '' : open() ? s.turn.ok ? 'Reviens au milieu' : s.turn.side > 0 ? 'Tourne à droite, tiens bon !' : 'Tourne à gauche, tiens bon !' : s.score < 50 ? 'Penche-toi pour changer de file' : '',
+        hint: () => s.phase === 'try' ? s.want === -1 ? 'Et à gauche' : 'Penche-toi à droite' : s.crash ? '' : s.fork && s.fork.at > s.gone ? s.fork.side > 0 ? 'Va à droite !' : 'Va à gauche !' : s.score < 35 ? 'Penche-toi : la voiture tourne' : '',
         draw(X, Y) {
-          const H = Y * top; g.save(); g.beginPath(); g.rect(0, 0, X, H); g.clip();
-          const w = s.swing, e = w ? w.t < .5 ? (w.t * 2) ** 2 : (2 - w.t * 2) ** 2 : 0; g.save();
-          if (w) { g.fillStyle = '#4b4a52'; g.fillRect(0, 0, X, H); g.translate((w.t < .5 ? -1 : 1) * w.side * X * 1.1 * e, 0); } else if (s.slow > .6) g.translate(Math.sin(s.all * 70) * 5, 0);
-          street(X, H, s.turn ? s.turn.d : 40, !!s.turn); if (s.turn) corner(X, H);
-          const rows = [...s.list].sort((a, b) => b.d - a.d); for (const o of rows) if (o.d >= 0) thing(o, X, H);
-          g.restore();
-          if (w) { g.fillStyle = '#ffffff66'; for (let i = 0; i < 9; i++) g.fillRect((i * 97 + s.all * 900) % (X * 1.4) - X * .3, H * (.08 + i * .09), X * .34, 4); }
-          if (s.crash) window_broken(X, H); else if (!s.safe || Math.floor(s.all * 12) % 2) { const [x, y, u] = at(s.x, 0, X, H); car(g, pack.run.pic, x, y - Math.abs(Math.sin(s.far * 2.2)) * u * .025, u * .95, s.all, clamp((s.lane - s.x) * 1.3 + (w ? w.side * 1.2 : 0), -1.3, 1.3)); }
-          for (const o of rows) if (o.d < 0) thing(o, X, H);
+          const H = Y * top, hurry = clamp((pace() - 8) / 9, 0, 1); g.save(); g.beginPath(); g.rect(0, 0, X, H); g.clip();
+          if (s.crash) window_broken(X, H); else {
+            if (s.slow > .6 || s.rub > .3) g.translate(Math.sin(s.all * 70) * 4, Math.sin(s.all * 57) * 2); plan(); street(X, H);
+            const f = s.fork ? s.fork.at - s.gone : 99, clear = d => d < f - 1 || d > f + 10, all = [];
+            for (let w = Math.floor(s.gone / 3) + 8; w * 3 > s.gone - 1.2; w--) for (const k of [-1, 1]) { if (w * 3 - s.gone < 22 && clear(w * 3 - s.gone)) all.push([w * 3 - s.gone, () => house(w, k, X, H)]); const d = w * 3 + 1.5 - s.gone; if (d < 20 && clear(d)) all.push([d, () => lamp(w, k, X, H)]); }
+            if (s.fork && f + END > -1 && f < FAR) { all.push([f + END, () => shopfront(X, H)]); if (f + 3.6 > -1) all.push([f + 3.6, () => board(X, H)]); }
+            for (const o of s.list) if (o.at - s.gone < FAR) all.push([o.at - s.gone, () => thing(o, X, H)]);
+            all.push([0, () => { if (s.safe && Math.floor(s.all * 12) % 2) return; const [x, y, u] = at(s.x, 0, X, H); car(g, pack.run.pic, x, y - Math.abs(Math.sin(s.gone * 1.3)) * u * (.02 + s.rub * .06), u * .95, s.all, s.wheel * 1.2); }]);
+            for (const [, show] of all.sort((a, b) => b[0] - a[0])) show();
+            if (hurry) { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.globalAlpha = .25 + hurry * .4; g.beginPath(); for (let i = 0; i < 14; i++) { const a = i * 2.39 + Math.floor(s.all * 14) * 1.7, r = X * (.42 + (i * 37 + Math.floor(s.all * 14) * 13) % 20 / 100), c = Math.cos(a), n = Math.sin(a) * .8; g.moveTo(X / 2 + c * r, H * .42 + n * r); g.lineTo(X / 2 + c * r * (1.15 + hurry * .35), H * .42 + n * r * (1.15 + hurry * .35)); } g.stroke(); g.globalAlpha = 1; }
+          }
           g.restore(); g.fillStyle = INK; g.fillRect(0, H - 4, X, 9);
           for (let i = 0; i < 3; i++) { g.globalAlpha = i < s.lives ? 1 : .25; heart(g, X / 2 + 40 - i * 34, 36, 11); g.globalAlpha = 1; }
           if (me.on && s.zero) steering(X, Y);
