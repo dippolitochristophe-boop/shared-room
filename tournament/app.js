@@ -127,7 +127,7 @@ const screens = {
     const line = el('p.small'), list = el('div', { style: 'display:contents' }), game = id => { const best = el('small'); return { id, best, node: el('button', { onclick: () => play(id) }, picture(id), el('span', el('strong', title(id)), best)) }; }, games = ORDER.filter(id => !ASIDE.includes(id)).map(game);
     changed = () => { line.textContent = door(); line.hidden = !line.textContent; games.forEach(({ id, best }) => { const i = ORDER.indexOf(id), b = leader(i), me = P.best[P.now][i]; best.textContent = b ? `Record : ${shown(id, b.s[i])}, ${b.name}${me && b.id !== `${P.me}:${P.now}` ? `. Toi : ${shown(id, me)}` : ''}` : 'Pas encore de record'; }); list.replaceChildren(board()); };
     return [el('div.with', el('h1.mid', `À toi, ${P.now}`), button('Changer', () => go('who'))), el('div.games', ...games.map(x => x.node)), line, button('Ajouter un téléphone', () => { if (!guest && !P.room) { P.room = code(16); hold(); } go('invite'); }), list,
-      el('div.foot', !guest && button('Remettre à zéro', () => { if (!confirm('Effacer tous les scores ?')) return; P.others = {}; P.best = Object.fromEntries(Object.keys(P.best).map(n => [n, none()])); P.round++; known = ''; share(); go('home'); }, 'link')), el('p.small', `Version ${window.VERSION}`)];
+      el('div.foot', !guest && button('Remettre à zéro', () => { if (!confirm('Effacer tous les scores ?')) return; P.others = {}; P.best = Object.fromEntries(Object.keys(P.best).map(n => [n, none()])); P.round++; known = ''; share(); go('home'); }, 'link')), el('p.small', [`Version ${window.VERSION}`, Play.numbers].filter(Boolean).join(' · '))];
   },
   result({ id, score, best, better }) {
     const list = el('div', { style: 'display:contents' });

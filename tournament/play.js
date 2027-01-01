@@ -10,7 +10,7 @@ const Play = (() => {
     zombie: { hand: false, top: .52, how: 'Ouvre la bouche pour sauter les packs de bière. Un fantôme arrive ? Ferme la bouche.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
     dive: { hand: false, top: .52, how: 'Bouche ouverte, il remonte. Bouche fermée, il descend. Évite les requins, et va respirer en haut.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
   };
-  let engine = null, top = 0, stream = null, sound = null, turn = 0, closing = 0;
+  let engine = null, top = 0, stream = null, sound = null, turn = 0, closing = 0, numbers = '';
 
   // ---- Camera. The first thing after a touch, or an iPhone refuses ----
   async function open() {
@@ -19,7 +19,7 @@ const Play = (() => {
     sound?.resume().catch(() => {});
     if (stream?.active) return true;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false });
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, audio: false });
       video.srcObject = stream;
       await video.play().catch(() => {});
       return true;
@@ -144,29 +144,31 @@ const Play = (() => {
   }
   function flash(words) { const s = document.createElement('span'); s.textContent = words; $('flash').replaceChildren(s); }
 
-  // Where the hand or the face is on the screen
+  // Where the hand or the face is on the screen now: the picture is already a little old, so the movement is carried on
   function place(f, X, Y) {
-    const w = video.videoWidth || 3, h = video.videoHeight || 4, t = Y * top, H = Y - t, k = Math.max(X / w, H / h);
-    return { x: X / 2 + (f.x - .5) * w * k, y: t + H / 2 + (f.y - .5) * h * k, w: f.w * w * k };
+    const w = video.videoWidth || 3, h = video.videoHeight || 4, t = Y * top, H = Y - t, k = Math.max(X / w, H / h), on = clamp((performance.now() - f.shot) / 1000, 0, .14) * .7;
+    return { x: X / 2 + (f.x + f.vx * on - .5) * w * k, y: t + H / 2 + (f.y + f.vy * on - .5) * h * k, w: f.w * w * k };
   }
+  // How late the game sees a movement, in seconds
+  const late = () => clamp(See.stats.lag / 1000 + (See.stats.rate ? .5 / See.stats.rate : 0), 0, .25);
 
   // ---- The three games ----
   // s: what everybody sees, me: the player. Each gives step(dt, real), hint(), draw(X, Y). In the practice (real is false) nothing moves away and nothing is lost: done says that it was understood
   const RULES = {
     vote(s, me, pack) {
-      Object.assign(s, { x: .5, a: 0, held: false, free: 0, fly: [], limit: 30, left: 30, said: 0 });
-      const slot = Y => Y * .27, near = () => me.y > me.Y * .56, above = () => Math.abs(me.x - s.x * me.X) < me.X * .21 && me.y < me.Y * .5;
+      Object.assign(s, { x: .5, a: 0, held: false, free: 0, fly: [], limit: 30, left: 30, said: 0, good: 9 });
+      const slot = Y => Y * .27, near = () => me.y > me.Y * .56, above = () => Math.abs(me.x - s.x * me.X) < me.X * .25 && me.y < me.Y * .55;
       return {
         step(dt, real) {
           if (real) { s.left -= dt; if (s.left <= 0) s.over = true; if (s.score > 1) s.a += dt * Math.min(2.7, .7 + s.score * .12); }
-          s.x = .5 + Math.sin(s.a) * .24; s.said = Math.max(0, s.said - dt);
+          s.x = .5 + Math.sin(s.a) * .24; s.good = above() ? 0 : s.good + dt; s.said = Math.max(0, s.said - dt);
           for (const e of s.fly) e.t += dt * (e.good ? 4 : 1.5);
           s.fly = s.fly.filter(e => e.t < 1);
-          if (!s.held) { if (me.closed && near()) { s.held = true; s.free = 0; noise('take'); } return; }
+          if (!s.held) { if (me.shut && near()) { s.held = true; s.free = 0; noise('take'); } return; }
           s.free = me.grip > .55 ? s.free + dt : 0; // one wrong picture is not an open hand
           if (s.free < .05) return;
           s.held = false;
-          const good = above();
+          const good = s.good < .1 + late(); // it was above when the hand opened
           s.fly.push({ x: me.x, y: me.y - me.w * .5, t: 0, good });
           if (good) { s.score++; s.said = .8; s.done = true; noise('good'); navigator.vibrate?.(40); } else noise('miss');
         },
@@ -174,7 +176,7 @@ const Play = (() => {
         draw(X, Y) {
           const x = s.x * X, y = slot(Y), w = X * .56;
           urn(g, x, y, w, pack.vote);
-          for (const [i, a] of [[-1, -.16], [1, .14], [0, .03]]) envelope(g, X / 2 + i * X * .2, Y * .82 + Math.abs(i) * 8, X * .27, a, pack.vote);
+          for (const [i, a] of [[-1, -.16], [1, .14], [0, .03]]) envelope(g, X / 2 + i * X * .2, Y * .76 + Math.abs(i) * 8, X * .27, a, pack.vote);
           for (const e of s.fly) if (e.good) envelope(g, e.x + (x - e.x) * e.t, e.y + (y - e.y) * e.t, X * .27 * (1 - e.t * .55), 0, pack.vote); else envelope(g, e.x + Math.sin(e.t * 9) * 24, e.y + e.t * e.t * Y * .8, X * .27, Math.sin(e.t * 7) * .5, pack.vote);
           if (me.on && s.held) envelope(g, me.x, me.y - me.w * .5, X * .29, Math.sin(s.all * 5) * .05, pack.vote);
           if (s.said) text(g, 'A voté !', x, y - w * .24, X * .1, SUN);
@@ -182,12 +184,13 @@ const Play = (() => {
       };
     },
     catch(s, me, pack) {
-      Object.assign(s, { x: .5, y: .5, vx: 0, vy: 0, limit: 15, left: 15, turn: 1, hide: 0, next: 3, pop: [], shy: 0, wrong: 0, no: 0, other: null, soon: 1 });
+      Object.assign(s, { x: .5, y: .5, vx: 0, vy: 0, limit: 15, left: 15, turn: 1, hide: 0, next: 3, pop: [], shy: 0, wrong: 0, no: 0, other: null, soon: 1, trail: [] });
       const size = () => me.X * Math.max(.24, .42 - s.score * .013), speed = () => Math.min(1.2, .32 + s.score * .05);
-      const away = () => { let x, y; do { x = rnd(.18, .82); y = rnd(.24, .78); } while (Math.hypot(x * me.X - me.x, y * me.Y - me.y) < me.X * .4); s.x = x; s.y = y; };
+      const away = () => { let x, y; do { x = rnd(.18, .82); y = rnd(.24, .78); } while (Math.hypot(x * me.X - me.x, y * me.Y - me.y) < me.X * .4); s.x = x; s.y = y; s.trail = []; };
       const aim = () => { const a = rnd(0, 6.28), v = speed(); s.vx = Math.cos(a) * v; s.vy = Math.sin(a) * v * .6; };
       const fly = o => { if (o.x < .13 && o.vx < 0 || o.x > .87 && o.vx > 0) o.vx *= -1; if (o.y < .2 && o.vy < 0 || o.y > .82 && o.vy > 0) o.vy *= -1; };
-      const touch = o => Math.hypot(me.x - o.x * me.X, me.y - o.y * me.Y) < size() * .5 + me.X * .1;
+      const near = o => Math.hypot(me.x - o.x * me.X, me.y - o.y * me.Y) < size() * .5 + me.X * .12;
+      const touch = who => s.trail.some(o => o.who === who && near(o)); // where they were when the hand closed, not where they are when the phone notices it
       const NO = [`Non, c’est ${pack.run.name} !`, `Pas ${pack.run.name} !`, `C’est pas ${pack.catch.name} !`];
       return {
         ready() { away(); aim(); },
@@ -207,11 +210,12 @@ const Play = (() => {
             if (o) { o.x += o.vx * dt; o.y += o.vy * dt; o.left -= dt; fly(o); if (o.left < 0) { s.other = null; s.soon = rnd(1.2, 3); } }
             else if (s.score > 0 && (s.soon -= dt) < 0) { const v = speed() * .9, side = s.x < .5 ? 1 : -1; s.other = { x: .5 + side * .36, y: rnd(.26, .76), vx: -side * v * .8, vy: rnd(-.4, .4) * v, left: rnd(2.6, 4.4) }; }
           }
+          s.trail = s.trail.filter(o => s.all - o.t < late() + .1); if (!s.hide) s.trail.push({ who: 1, x: s.x, y: s.y, t: s.all }); if (s.other) s.trail.push({ who: 2, x: s.other.x, y: s.other.y, t: s.all });
           if (!me.closed) return;
-          if (!s.hide && touch(s)) {
+          if (touch(1)) {
             s.pop.push({ x: s.x * me.X, y: s.y * me.Y, t: 0 }); s.score++; s.done = true; noise('good'); navigator.vibrate?.(40);
             if (real) { s.left = Math.min(20, s.left + Math.max(.4, 2.6 - s.score * .09)); away(); aim(); }
-          } else if (s.other && touch(s.other)) { s.wrong = 1.3; flash(NO[s.no++ % 3]); noise('hit'); navigator.vibrate?.(150); s.left -= 3; s.other = null; s.soon = rnd(1.5, 3); }
+          } else if (s.other && touch(2)) { s.wrong = 1.3; flash(NO[s.no++ % 3]); noise('hit'); navigator.vibrate?.(150); s.left -= 3; s.other = null; s.soon = rnd(1.5, 3); }
           else { noise('miss'); if (real) { s.left -= 1.5; s.shy = .7; aim(); } }
         },
         hint: () => s.wrong ? 'Moins 3 s' : s.shy ? 'Raté ! Moins 1,5 s' : !s.done || s.score < 3 ? me.grip < .5 ? 'Ouvre la main' : 'Ferme la main dessus' : '',
@@ -226,10 +230,11 @@ const Play = (() => {
     },
     zombie: (s, me, pack) => RULES.run(s, me, pack, true),
     run(s, me, pack, zombie = false) {
-      Object.assign(s, { h: 0, v: 0, up: 0, air: false, far: 0, list: [], next: 1.6, lives: 3, safe: 0, slow: 0, legs: 0 });
+      Object.assign(s, { h: 0, v: 0, up: 0, air: false, far: 0, list: [], next: 1.6, lives: 3, safe: 0, slow: 0, legs: 0, bump: 0, want: 0 });
       const at = .24, pace = () => Math.min(1.6, .58 + s.t * .012) * (1 - s.slow * .5);
       const leap = dt => {
-        if (me.wide && !s.air) { s.air = true; s.v = 1.75; s.up = 0; noise('jump'); }
+        s.want = me.wide ? .15 : s.want - dt; // a mouth that opens just before the landing counts
+        if (s.want > 0 && !s.air) { s.want = 0; s.air = true; s.v = 1.75; s.up = 0; noise('jump'); }
         if (!s.air) return;
         s.up += dt; const soft = me.agape && s.up < .35 && s.v > 0; // the mouth still open: higher
         s.v -= (soft ? 4 : 7) * dt; s.h += s.v * dt;
@@ -247,8 +252,10 @@ const Play = (() => {
             const p = Math.random(), kind = s.score > (zombie ? 25 : 120) && p < (zombie ? .38 : .22) ? 'bird' : s.score > 60 && p < (zombie ? .62 : .5) ? 'two' : 'one';
             s.list.push({ x: 1.15, kind, who: Math.floor(Math.random() * 3) }); s.next = rnd(1.15, Math.max(1.6, 2.3 - s.t * .012));
           }
-          for (const o of s.list) if (!s.safe && Math.abs(o.x - at) < (o.kind === 'bird' ? .06 : .075) && (o.kind === 'bird' ? s.h > .09 : s.h < (o.kind === 'two' ? .2 : .1))) {
-            s.lives--; s.safe = 1.5; s.slow = 1; noise('hit'); navigator.vibrate?.(150); flash(o.kind !== 'bird' ? zombie ? 'Oh non, les bières !' : 'Aïe !' : zombie ? 'Bouh !' : 'Le pigeon !');
+          const o = s.list.find(q => Math.abs(q.x - at) < (q.kind === 'bird' ? .06 : .075) && (q.kind === 'bird' ? s.h > .09 : s.h < (q.kind === 'two' ? .2 : .1)));
+          s.bump = o && !s.safe ? s.bump + dt : 0;
+          if (s.bump > late() * .8) { // the jump may have started already: the phone sees it a little late
+            s.bump = 0; s.lives--; s.safe = 1.5; s.slow = 1; noise('hit'); navigator.vibrate?.(150); flash(o.kind !== 'bird' ? zombie ? 'Oh non, les bières !' : 'Aïe !' : zombie ? 'Bouh !' : 'Le pigeon !');
             if (s.lives <= 0) s.over = true;
           }
         },
@@ -320,17 +327,21 @@ const Play = (() => {
 
   // What the games share: the hand or the face in the circle, one try, 3, 2, 1, then the game
   function start(id, pack, learnt) {
-    const { hand } = GAMES[id], f = hand ? See.hand : See.face, me = { on: false, x: 0, y: 0, w: 1, X: 1, Y: 1, grip: 1, shut: false, closed: false, agape: false, wide: false };
+    const { hand } = GAMES[id], f = hand ? See.hand : See.face, me = { on: false, x: 0, y: 0, w: 1, X: 1, Y: 1, grip: 1, shut: false, closed: false, agape: false, wide: false, armed: true };
     const s = { id, phase: 'find', score: 0, over: false, done: false, t: 0, all: 0, still: 0, wait: 0, zero: null }, game = RULES[id](s, me, pack);
-    const look = () => {
-      me.X = canvas.clientWidth; me.Y = canvas.clientHeight; me.on = f.on; Object.assign(me, place(f, me.X, me.Y));
+    const look = dt => {
+      me.X = canvas.clientWidth; me.Y = canvas.clientHeight; const to = place(f, me.X, me.Y), soft = me.on ? 1 - Math.exp(-dt / .025) : 1; me.on = f.on; for (const i of ['x', 'y', 'w']) me[i] += (to[i] - me[i]) * soft;
       me.closed = me.wide = false;
       if (hand) { me.grip = f.open; if (!me.shut && f.open < .35) me.shut = me.closed = true; else if (f.open > .55) me.shut = false; }
-      else { const o = f.open - (s.zero?.open ?? 0); if (!me.agape && o > .07) me.agape = me.wide = true; else if (o < .045) me.agape = false; }
+      else { // a mouth that is opening or closing fast is enough, without waiting for the end of the movement
+        const o = f.open - (s.zero?.open ?? 0);
+        if (o < .04) me.armed = true;
+        if (me.armed && (o > .055 || o > .03 && f.vo > .6)) { me.agape = me.wide = true; me.armed = false; } else if (o < .04 || f.vo < -1) me.agape = false;
+      }
     };
     const count = () => { s.phase = 'count'; s.wait = 2.4; };
     s.step = dt => {
-      s.all += dt; look();
+      s.all += dt; look(dt);
       if (!f.on) return; // nothing moves and nothing is lost while the camera does not see the player
       if (s.phase === 'find') {
         const good = hand ? Math.abs(f.x - .5) < .3 && f.w > .1 && f.open > .5 : Math.abs(f.x - .5) < .22 && f.w > .16 && f.w < .8 && f.open < .1;
@@ -401,12 +412,15 @@ const Play = (() => {
       See.start(video, part);
       const s = engine = start(id, pack, learnt), big = make('div', ''), small = make('small', '');
       $('score').replaceChildren(big, small);
-      let ahead = false, last = performance.now();
+      let ahead = false, last = performance.now(), sharp = Math.min(2, devicePixelRatio || 1), pace = 16;
       const frame = at => {
-        const X = canvas.clientWidth, Y = canvas.clientHeight, k = Math.min(2, devicePixelRatio || 1), dt = clamp((at - last) / 1000, 0, .05), goal = need();
+        const X = canvas.clientWidth, Y = canvas.clientHeight, goal = need();
+        let rest = clamp((at - last) / 1000, 0, .15);
+        pace = pace * .96 + Math.min(100, at - last) * .04; if (pace > 24 && sharp > 1) { sharp = Math.max(1, sharp - .5); pace = 16; } // too slow for this phone: a little less sharp, and smooth
+        const k = sharp;
         if (canvas.width !== Math.round(X * k) || canvas.height !== Math.round(Y * k)) { canvas.width = Math.round(X * k); canvas.height = Math.round(Y * k); }
         last = at; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, X, Y);
-        if (!s.over) s.step(dt);
+        while (rest > .0005 && !s.over) { const dt = Math.min(rest, .034); s.step(dt); rest -= dt; } // a slow phone draws less often, but time goes as fast
         s.draw(X, Y);
         big.textContent = s.phase === 'play' ? s.score + GAMES[id].unit : s.phase === 'try' ? 'Essaie' : '';
         small.textContent = goal && s.phase === 'play' && !ahead ? `${goal.name} : ${goal.score}` : '';
@@ -418,6 +432,7 @@ const Play = (() => {
       const end = performance.now();
       count.textContent = 'Fini !';
       while (alive() && performance.now() - end < 1500) frame(await tick());
+      numbers = `${Math.round(1000 / pace)} images/s, vue ${Math.round(See.stats.rate)}/s, retard ${Math.round(See.stats.lag)} ms${See.apart ? '' : ', à part non'}`;
       return alive() ? s.score : null;
     } finally {
       document.removeEventListener('visibilitychange', away);
@@ -425,5 +440,5 @@ const Play = (() => {
     }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) close(); });
-  return { GAMES, open, run, noise, envelope, runner, diver, zombied, get engine() { return engine; } };
+  return { GAMES, open, run, noise, envelope, runner, diver, zombied, get engine() { return engine; }, get numbers() { return numbers; } };
 })();

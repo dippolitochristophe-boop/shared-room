@@ -50,7 +50,7 @@ label{display:grid;gap:6px;font-weight:700}
 #toast{position:fixed;left:16px;right:16px;top:calc(14px + env(safe-area-inset-top));z-index:9;display:grid;justify-items:center;pointer-events:none}
 #toast span{background:var(--ink);color:var(--bg);font-weight:700;border-radius:16px;padding:11px 16px;text-align:center;animation:in .2s}#toast span:empty{display:none}
 #play{position:fixed;inset:0;z-index:5;background:var(--low);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;color:#fffaf0}
-#video,#canvas{position:absolute;inset:0;width:100%;height:100%}#video{object-fit:cover;top:var(--top);height:calc(100% - var(--top));scale:-1 1;filter:saturate(.8) contrast(1.05)}
+#video,#canvas{position:absolute;inset:0;width:100%;height:100%}#video{object-fit:cover;top:var(--top);height:calc(100% - var(--top));scale:-1 1}
 #hud{position:absolute;z-index:1;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:start;font:400 40px/1 "Bagel Fat One",Impact,sans-serif;-webkit-text-stroke:7px #1c120c;paint-order:stroke fill;font-variant-numeric:tabular-nums}
 #hud small{display:block;font-size:19px;-webkit-text-stroke-width:5px;margin-top:4px}#hud button{-webkit-text-stroke:0;min-height:46px;width:46px;padding:0;font-size:22px;color:#1c120c;background:#fffaf0;border-color:#1c120c}
 #hud .ahead{color:#ffc917}
@@ -74,15 +74,15 @@ label{display:grid;gap:6px;font-weight:700}
 <div id="toast" role="status"><span></span></div>
 <script>
 // A phone keeps a copy of this page for ten minutes. If a newer one is online, take it at once
-window.VERSION = 'tour3';
+window.VERSION = 'tour4';
 fetch(`version.txt?${Date.now()}`, { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = v.trim(); if (/^\w{4,12}$/.test(v) && v !== VERSION && !location.search.includes(v)) location.replace(`${location.pathname}?v=${v}${location.hash}`); }).catch(() => {});
 </script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1" crossorigin="anonymous"></script>
-<script src="link.js?v=tour3"></script>
-<script src="art.js?v=tour3"></script>
-<script src="see.js?v=tour3"></script>
-<script src="play.js?v=tour3"></script>
-<script src="app.js?v=tour3"></script>
+<script src="link.js?v=tour4"></script>
+<script src="art.js?v=tour4"></script>
+<script src="see.js?v=tour4"></script>
+<script src="play.js?v=tour4"></script>
+<script src="app.js?v=tour4"></script>
 </body>
 </html>
