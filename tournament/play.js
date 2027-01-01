@@ -230,11 +230,10 @@ const Play = (() => {
     },
     zombie: (s, me, pack) => RULES.run(s, me, pack, true),
     run(s, me, pack, zombie = false) {
-      Object.assign(s, { h: 0, v: 0, up: 0, air: false, far: 0, list: [], next: 1.6, lives: 3, safe: 0, slow: 0, legs: 0, bump: 0, want: 0 });
+      Object.assign(s, { h: 0, v: 0, up: 0, air: false, far: 0, list: [], next: 1.6, lives: 3, safe: 0, slow: 0, legs: 0 });
       const at = .24, pace = () => Math.min(1.6, .58 + s.t * .012) * (1 - s.slow * .5);
       const leap = dt => {
-        s.want = me.wide ? .15 : s.want - dt; // a mouth that opens just before the landing counts
-        if (s.want > 0 && !s.air) { s.want = 0; s.air = true; s.v = 1.75; s.up = 0; noise('jump'); }
+        if (me.wide && !s.air) { s.air = true; s.v = 1.75; s.up = 0; noise('jump'); }
         if (!s.air) return;
         s.up += dt; const soft = me.agape && s.up < .35 && s.v > 0; // the mouth still open: higher
         s.v -= (soft ? 4 : 7) * dt; s.h += s.v * dt;
@@ -252,10 +251,8 @@ const Play = (() => {
             const p = Math.random(), kind = s.score > (zombie ? 25 : 120) && p < (zombie ? .38 : .22) ? 'bird' : s.score > 60 && p < (zombie ? .62 : .5) ? 'two' : 'one';
             s.list.push({ x: 1.15, kind, who: Math.floor(Math.random() * 3) }); s.next = rnd(1.15, Math.max(1.6, 2.3 - s.t * .012));
           }
-          const o = s.list.find(q => Math.abs(q.x - at) < (q.kind === 'bird' ? .06 : .075) && (q.kind === 'bird' ? s.h > .09 : s.h < (q.kind === 'two' ? .2 : .1)));
-          s.bump = o && !s.safe ? s.bump + dt : 0;
-          if (s.bump > late() * .8) { // the jump may have started already: the phone sees it a little late
-            s.bump = 0; s.lives--; s.safe = 1.5; s.slow = 1; noise('hit'); navigator.vibrate?.(150); flash(o.kind !== 'bird' ? zombie ? 'Oh non, les bières !' : 'Aïe !' : zombie ? 'Bouh !' : 'Le pigeon !');
+          for (const o of s.list) if (!s.safe && Math.abs(o.x - at) < (o.kind === 'bird' ? .06 : .075) && (o.kind === 'bird' ? s.h > .09 : s.h < (o.kind === 'two' ? .2 : .1))) {
+            s.lives--; s.safe = 1.5; s.slow = 1; noise('hit'); navigator.vibrate?.(150); flash(o.kind !== 'bird' ? zombie ? 'Oh non, les bières !' : 'Aïe !' : zombie ? 'Bouh !' : 'Le pigeon !');
             if (s.lives <= 0) s.over = true;
           }
         },
