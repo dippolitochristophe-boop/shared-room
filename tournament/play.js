@@ -1,4 +1,15 @@
-// The games: vote with the hand, catch with the hand, run and dive with the mouth. All seen by the selfie camera
+// The shops of the game "J’arrive dans 5 minutes". One per line: the name | what the shopkeeper says. Lines can be added, changed or removed freely.
+// The building follows the words of the name: pizza, kebab, bar, restaurant (Emirates: a palace by the sea), discothèque. Any other name gets a plain shop
+const SHOPS = `
+Pizza Mario | Ca fera 50 euros Madame Lisa
+Kebab Mokhtar | Salade, tomate, oignon ?
+Bar Le Cuivre 5 | T'as soif ?
+Restaurant Emirates Sea | Sharjah vie sinon quelle vie
+Discothèque Le Jason | Un dernier verre?
+Discothèque La Prova | Wallah bonne ambiance
+`;
+
+// The games: vote with the hand, catch with the hand, run and dive with the mouth, drive by leaning. All seen by the selfie camera
 const Play = (() => {
   const $ = id => document.getElementById(id), video = $('video'), canvas = $('canvas'), g = canvas.getContext('2d'), INK = '#1c120c', PAPER = '#fffaf0', RED = '#e3291d', SUN = '#ffc917';
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a), tick = () => new Promise(requestAnimationFrame);
@@ -9,6 +20,7 @@ const Play = (() => {
     run: { hand: false, top: .52, how: 'Ouvre la bouche : il saute. Plus longtemps, il saute plus haut.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
     zombie: { hand: false, top: .52, how: 'Ouvre la bouche pour sauter les packs de bière. Un fantôme arrive ? Ferme la bouche.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
     dive: { hand: false, top: .52, how: 'Bouche ouverte, il remonte. Bouche fermée, il descend. Évite les requins, et va respirer en haut.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
+    drive: { hand: false, top: .52, how: 'Penche-toi à gauche ou à droite pour changer de file. Une flèche ? Penche-toi et tiens bon.', unit: '\u00a0m', count: ['mètre', 'mètres'] },
   };
   let engine = null, top = 0, stream = null, sound = null, turn = 0, closing = 0, numbers = '';
 
@@ -37,7 +49,7 @@ const Play = (() => {
   }
   const NOISES = {
     beep: () => note('square', 440, 440, .1, .12), start: () => note('square', 880, 880, .3, .14), take: () => note('sine', 260, 520, .09, .25), good: () => { note('sine', 520, 1100, .12, .25); note('sine', 780, 1560, .14, .16, .08); },
-    miss: () => note('sawtooth', 260, 110, .25, .16), jump: () => note('sine', 240, 760, .18, .22), hit: () => { note('sawtooth', 200, 50, .35, .28); note('square', 90, 40, .3, .2); }, gone: () => note('sine', 900, 300, .2, .16),
+    bell: () => [0, .16, .42, .58].forEach(t => note('sine', 1320, 1180, .14, .25, t)), miss: () => note('sawtooth', 260, 110, .25, .16), jump: () => note('sine', 240, 760, .18, .22), hit: () => { note('sawtooth', 200, 50, .35, .28); note('square', 90, 40, .3, .2); }, gone: () => note('sine', 900, 300, .2, .16),
     end: () => [523, 659, 784].forEach((f, i) => note('square', f, f, .2, .12, i * .12)), record: () => [523, 659, 784, 1047, 1319].forEach((f, i) => note('square', f, f, .22, .13, i * .11)),
   };
   const noise = name => NOISES[name]();
@@ -142,6 +154,114 @@ const Play = (() => {
     if (kind === 2) { c.fillStyle = '#4fd6a2'; c.beginPath(); c.moveTo(-L * .1, -h * .64); c.lineTo(L * .03, -h * 1.5); c.lineTo(L * .09, -h * .5); c.closePath(); c.fill(); c.stroke(); c.fillStyle = SUN; c.beginPath(); c.arc(L * .03, -h * 1.5, L * .032, 0, 7); c.fill(); c.stroke(); } // a party hat
     c.restore();
   }
+  // ---- J’arrive dans 5 minutes: what it draws with. x, y: the ground under the thing. u: the width of a lane there ----
+  function shape(c, fill, points, line = 0) { c.beginPath(); points.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = fill; c.fill(); if (line) { c.lineWidth = line; c.strokeStyle = INK; c.lineJoin = 'round'; c.stroke(); } }
+  function disc(c, x, y, r, fill, line = 0, ry = r) { c.beginPath(); c.ellipse(x, y, r, ry, 0, 0, 7); c.fillStyle = fill; c.fill(); if (line) { c.lineWidth = line; c.strokeStyle = INK; c.stroke(); } }
+  function fitted(c, words, x, y, wide, px, color, edge = 0) { c.font = `400 ${px}px "Bagel Fat One",Impact,sans-serif`; text(c, words, x, y, px * Math.min(1, wide / Math.max(1, c.measureText(words).width)), color, edge); }
+  function car(c, pic, x, y, u, t, lean) { // from behind. The driver looks at us, never at the road
+    c.save(); c.translate(x, y); c.rotate(lean * .1); const l = u * .035;
+    for (const k of [-1, 1]) box(c, k * u * .3 - u * .09, -u * .17, u * .18, u * .19, u * .04, '#2b2522', l);
+    c.save(); c.translate(0, -u * .68); c.rotate(lean * .28 + Math.sin(t * 7) * .03); box(c, -u * .13, -u * .04, u * .26, u * .2, u * .06, '#3b7dff', l); put(c, pic, 0, -u * .3 + Math.abs(Math.sin(t * 9)) * u * .025, u * .74); c.restore();
+    shape(c, '#e8432e', [[-u * .29, -u * .66], [u * .29, -u * .66], [u * .4, -u * .36], [-u * .4, -u * .36]], l);
+    shape(c, '#bfe6f2', [[-u * .23, -u * .61], [u * .23, -u * .61], [u * .31, -u * .39], [-u * .31, -u * .39]], l * .7);
+    box(c, -u * .44, -u * .4, u * .88, u * .3, u * .08, '#e8432e', l); for (const k of [-1, 1]) box(c, k * u * .34 - u * .07, -u * .34, u * .14, u * .1, u * .03, SUN, l * .7);
+    box(c, -u * .17, -u * .29, u * .34, u * .12, u * .02, PAPER, l * .6); text(c, '5 MIN', 0, -u * .227, u * .1, RED, 0); box(c, -u * .46, -u * .14, u * .92, u * .07, u * .03, '#8b8580', l * .7);
+    c.restore();
+  }
+  function cone(c, x, y, u) { const l = Math.max(1.5, u * .03); box(c, x - u * .17, y - u * .07, u * .34, u * .07, 2, '#ff7a1a', l); shape(c, '#ff7a1a', [[x - u * .11, y - u * .07], [x - u * .03, y - u * .5], [x + u * .03, y - u * .5], [x + u * .11, y - u * .07]], l); shape(c, PAPER, [[x - u * .083, y - u * .2], [x - u * .055, y - u * .34], [x + u * .055, y - u * .34], [x + u * .083, y - u * .2]]); }
+  function barrier(c, x, y, u) { const l = Math.max(1.5, u * .03); for (const k of [-1, 1]) box(c, x + k * u * .32 - u * .03, y - u * .5, u * .06, u * .5, 1, '#8b8580', l); box(c, x - u * .44, y - u * .55, u * .88, u * .24, u * .03, PAPER, l); for (const i of [-1, 0, 1]) shape(c, RED, [[x + u * (i * .28 - .1), y - u * .33], [x + u * (i * .28 - .01), y - u * .53], [x + u * (i * .28 + .11), y - u * .53], [x + u * (i * .28 + .02), y - u * .33]]); }
+  function signal(c, x, y, u, green) { const l = Math.max(1.5, u * .035); box(c, x - u * .3, y - u * 2.02, u * .6, u * 1.08, u * .12, '#2b2522', l); disc(c, x, y - u * 1.74, u * .21, green ? '#5b2420' : '#ff3b2b', l); disc(c, x, y - u * 1.23, u * .21, green ? '#3dff7a' : '#1f4a2c', l); if (!green) barrier(c, x, y, u); else shape(c, '#3dff7a', [[x - u * .24, y], [x, y - u * .2], [x + u * .24, y], [x, y - u * .07]]); }
+  function granny(c, x, y, u, t, way) {
+    const l = Math.max(1.5, u * .03), step = Math.sin(t * 5) * u * .06; c.save(); c.translate(x, y); c.scale(way, 1);
+    for (const k of [-1, 1]) box(c, k * step - u * .05, -u * .16, u * .11, u * .16, 2, '#6b3e16', l);
+    shape(c, '#8e4fc2', [[-u * .13, -u * .74], [u * .13, -u * .74], [u * .22, -u * .13], [-u * .22, -u * .13]], l); disc(c, -u * .13, -u * 1.06, u * .09, '#e9e6e2', l); disc(c, 0, -u * .9, u * .19, '#f3c39d', l);
+    c.beginPath(); c.arc(0, -u * .93, u * .2, Math.PI * .95, Math.PI * 1.9); c.closePath(); c.fillStyle = '#e9e6e2'; c.fill(); c.lineWidth = l; c.strokeStyle = INK; c.stroke(); disc(c, u * .08, -u * .88, u * .06, '#fff', l * .8);
+    c.beginPath(); c.moveTo(u * .1, -u * .58); c.lineTo(u * .36, -u * .56); c.lineTo(u * .4, -u * .1); c.lineWidth = l * 1.6; c.stroke(); box(c, u * .3, -u * .5, u * .28, u * .4, u * .04, '#2f8f5b', l); c.fillStyle = RED; c.fillRect(u * .31, -u * .34, u * .26, u * .06); c.fillRect(u * .42, -u * .49, u * .05, u * .38); disc(c, u * .44, -u * .05, u * .06, INK);
+    c.restore();
+  }
+  function tram(c, x, y, u, side) { // side: where its tail is. x: its middle, over two lanes
+    const l = Math.max(1.5, u * .035), w = u * 1.9, tail = u * 2.6; c.save(); c.translate(x, y); c.scale(-side, 1); // now it drives to the right
+    box(c, -w / 2 - tail, -u * 1.5, w + tail, u * 1.38, u * .16, PAPER, l); c.fillStyle = RED; c.fillRect(-w / 2 - tail + l, -u * .62, w + tail - l * 2, u * .34); for (let i = 0; i < 6; i++) box(c, w / 2 - u * (.5 + i * .68), -u * 1.3, u * (i ? .54 : .4), u * .5, u * .05, i ? '#9fd6e8' : '#d9f3ff', l);
+    for (const i of [1, 3, 4]) { disc(c, w / 2 - u * (.24 + i * .68), -u * .98, u * .12, '#f3c39d', l * .7); } disc(c, w / 2 - u * .1, -u * .45, u * .09, SUN, l); for (let i = 0; i < 4; i++) disc(c, w / 2 - u * (.35 + i * .95), -u * .07, u * .11, '#2b2522'); c.restore();
+  }
+  function cow(c, x, y, u) { const l = Math.max(1.5, u * .03); for (const i of [-.26, -.12, .12, .26]) box(c, x + u * i - u * .045, y - u * .28, u * .09, u * .28, 2, PAPER, l); box(c, x - u * .36, y - u * .7, u * .72, u * .48, u * .18, PAPER, l); disc(c, x - u * .16, y - u * .5, u * .11, INK); disc(c, x + u * .2, y - u * .4, u * .09, INK); for (const k of [-1, 1]) { shape(c, SUN, [[x + k * u * .1, y - u * .98], [x + k * u * .22, y - u * 1.1], [x + k * u * .17, y - u * .92]], l); disc(c, x + k * u * .25, y - u * .86, u * .09, PAPER, l, u * .05); } box(c, x - u * .17, y - u * .98, u * .34, u * .42, u * .13, PAPER, l); disc(c, x, y - u * .62, u * .17, '#ff9fb8', l, u * .1); for (const k of [-1, 1]) { disc(c, x + k * u * .07, y - u * .62, u * .022, INK); disc(c, x + k * u * .08, y - u * .82, u * .035, INK); } }
+  function bath(c, x, y, u, t) { const l = Math.max(1.5, u * .03); for (const k of [-1, 1]) disc(c, x + k * u * .28, y - u * .05, u * .06, SUN, l); for (const [a, r] of [[-.25, .1], [-.1, .13], [.06, .11], [.22, .12]]) disc(c, x + u * a, y - u * .58, u * r, '#e8f8ff', l); c.beginPath(); c.moveTo(x - u * .44, y - u * .55); c.lineTo(x + u * .44, y - u * .55); c.quadraticCurveTo(x + u * .42, y - u * .08, x + u * .22, y - u * .08); c.lineTo(x - u * .22, y - u * .08); c.quadraticCurveTo(x - u * .42, y - u * .08, x - u * .44, y - u * .55); c.fillStyle = '#ff9fc4'; c.fill(); c.lineWidth = l; c.strokeStyle = INK; c.stroke(); disc(c, x + u * .1, y - u * (.74 + Math.sin(t * 4) * .03), u * .1, SUN, l); shape(c, '#ff7a1a', [[x + u * .18, y - u * .76], [x + u * .28, y - u * .73], [x + u * .18, y - u * .69]], l * .7); }
+  function sofa(c, x, y, u) { const l = Math.max(1.5, u * .03); box(c, x - u * .38, y - u * .72, u * .76, u * .5, u * .12, '#2f9e7a', l); box(c, x - u * .34, y - u * .36, u * .68, u * .24, u * .06, '#4fd6a2', l); for (const k of [-1, 1]) { box(c, x + k * u * .38 - u * .09, y - u * .5, u * .18, u * .42, u * .08, '#2f9e7a', l); disc(c, x + k * u * .36, y - u * .03, u * .04, '#6b3e16', l); } box(c, x - u * .03, y - u * .6, u * .24, u * .22, u * .05, SUN, l); }
+  const ODD = [cow, bath, sofa];
+  function bubble(c, words, x, y, wide, px, to) { // x: its right side, y: its top, to: who speaks. Cuts the words into lines
+    c.font = `400 ${px}px "Bagel Fat One",Impact,sans-serif`; const lines = ['']; for (const w of words.split(/\s+/)) { const more = `${lines.at(-1)} ${w}`.trim(); if (c.measureText(more).width > wide - px && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = more; }
+    const shown = lines.slice(0, 4), w = Math.min(wide, Math.max(...shown.map(n => c.measureText(n).width)) + px * 1.2), h = shown.length * px * 1.12 + px * .7, m = x - w / 2, k = to[0], tail = [[k - px * .45, y + h - 5], to, [k + px * .45, y + h - 5]];
+    shape(c, PAPER, tail, 5); box(c, x - w, y, w, h, px * .5, PAPER, 5); shape(c, PAPER, [[k - px * .3, y + h - 8], [k, y + h + 3], [k + px * .3, y + h - 8]]); shown.forEach((n, i) => fitted(c, n, m, y + px * (.92 + i * 1.12), w - px * .5, px, INK));
+  }
+
+  // ---- The shops ----
+  const shops = SHOPS.split('\n').map(l => l.split('|').map(w => w.trim())).filter(l => l[0]).map(([name, says]) => ({ name, says: says || 'Bonjour !' }));
+  if (!shops.length) shops.push({ name: 'Magasin', says: 'Bonjour !' });
+  const simple = name => name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), number = name => [...name].reduce((n, l) => n * 31 + l.charCodeAt(0) >>> 0, 7);
+  const kindOf = name => { const n = simple(name); return (/pizz/.test(n) ? 'pizza' : /kebab|kebap|doner|durum/.test(n) ? 'kebab' : /discoth|disco|club|dancing|boite/.test(n) ? 'disco' : /emirat|dubai|sharjah|palace/.test(n) ? 'palace' : /restaurant|resto|brasserie|trattoria/.test(n) ? 'resto' : /\b(bar|cafe|pub|taverne|bistrot?)\b/.test(n) ? 'bar' : 'plain'); };
+  function striped(c, x, y, w, h, colours, n = 10) { const s = w / n; for (let i = 0; i < n; i++) { c.beginPath(); c.moveTo(x + i * s, y); c.lineTo(x + (i + 1) * s, y); c.lineTo(x + (i + 1) * s, y + h); c.arc(x + (i + .5) * s, y + h, s / 2, 0, Math.PI); c.closePath(); c.fillStyle = colours[i % colours.length]; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke(); } }
+  function palm_tree(c, x, y, h) { c.lineCap = 'round'; for (const [w, k] of [[20, INK], [12, '#a8703a']]) { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 14, y - h * .5, x, y - h); c.lineWidth = w; c.strokeStyle = k; c.stroke(); } for (const a of [-2.9, -2.3, -1.57, -.85, -.25]) { c.save(); c.translate(x, y - h); c.rotate(a); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(38, -24, 74, 12); c.quadraticCurveTo(36, 6, 0, 0); c.fillStyle = '#2fa35c'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke(); c.restore(); } }
+  function beer(c, x, y, h) { box(c, x + h * .24, y - h * .62, h * .24, h * .42, h * .1, '#00000000', h * .07); box(c, x - h * .3, y - h * .8, h * .6, h * .8, h * .07, '#ffb81f', 5); c.fillStyle = '#ffdb7a'; for (const i of [-.17, 0, .17]) c.fillRect(x + h * i - h * .03, y - h * .58, h * .06, h * .44); for (const [a, b, r] of [[-.22, -.8, .15], [0, -.86, .18], [.2, -.8, .15]]) disc(c, x + h * a, y + h * b, h * r, PAPER, 5); c.fillStyle = PAPER; c.fillRect(x - h * .26, y - h * .84, h * .52, h * .14); }
+  function spit(c, x, y, h, b) { c.fillStyle = '#c9c4be'; c.fillRect(x - 4, y - h * 1.12, 8, h * 1.2); for (let i = 0; i < 8; i++) { const w = h * (.54 - i * .035), k = (i + b) % 2; box(c, x - w / 2 + (k ? 4 : -4), y - h + (i) * h * .12, w, h * .13, 9, k ? '#8a4a1f' : '#b9652b', 4); } box(c, x - h * .34, y - h * .02, h * .68, 12, 5, '#c9c4be', 4); }
+  // A whole building, on 640 by 460. b: 0 or 1, two pictures that follow each other and make it live
+  const FRONTS = {
+    pizza(c, name, b) {
+      box(c, 60, 100, 520, 360, 6, '#fff0cf', 6); for (const x of [110, 270, 430]) { box(c, x, 118, 100, 62, 4, '#9fd6e8', 5); for (const k of [-1, 1]) box(c, x + 50 + k * 62 - 12, 116, 24, 66, 2, '#2f9e55', 4); }
+      c.save(); c.translate(320, 62); c.rotate(b ? .06 : -.06); shape(c, '#ffcf4d', [[-96, -38], [96, -38], [0, 74]], 6); box(c, -108, -56, 216, 30, 15, '#c9803a', 6); for (const [x, y, r] of [[-44, -8, 15], [36, -10, 16], [-4, 26, 14]]) disc(c, x, y, r, RED, 4); c.restore();
+      box(c, 84, 300, 280, 130, 6, '#ffcf87', 6); disc(c, 168, 420, 62, '#b5532c', 6, 84); disc(c, 168, 426, 40, '#3a1a10', 5, 52); shape(c, '#ff7a1a', [[138, 430], [150, b ? 388 : 400], [164, 416], [176, b ? 396 : 380], [198, 430]]); disc(c, 290, 404, 52, '#c9803a', 5, 17); disc(c, 290, 400, 42, '#ffcf4d', 0, 12); for (const x of [266, 290, 314]) disc(c, x, 400, 7, RED, 0, 4);
+      box(c, 400, 300, 130, 160, 4, '#2f9e55', 6); box(c, 418, 316, 94, 84, 4, '#ffe9b0', 5); striped(c, 66, 262, 508, 34, ['#2f9e55', PAPER, RED], 12); return { sign: RED, ink: PAPER };
+    },
+    kebab(c, name, b) {
+      box(c, 60, 96, 520, 364, 6, '#ffb52e', 6); for (const x of [96, 440]) { box(c, x, 112, 104, 66, 4, '#5b3423', 5); } box(c, 216, 20, 208, 74, 12, '#1b1210', 6); text(c, 'DÖNER', 320, 58, 48, b ? '#ff4a36' : '#ffd23e', 0); c.fillStyle = b ? '#ffd23e' : '#ff4a36'; for (let i = 0; i < 9; i++) { c.fillRect(226 + i * 22, 25, 9, 6); c.fillRect(226 + i * 22, 83, 9, 6); }
+      box(c, 84, 288, 320, 144, 6, '#fff3c4', 6); spit(c, 168, 424, 118, b); c.fillStyle = '#ff6a2b'; for (let i = 0; i < 5; i++) c.fillRect(216, 316 + i * 21, 10, 13); box(c, 250, 392, 146, 40, 2, '#c9c4be', 5); for (const [x, k] of [[272, '#e3291d'], [306, '#67b53f'], [340, '#f6e7ff'], [374, '#ffcf4d']]) disc(c, x, 392, 16, k, 4, 10); box(c, 262, 304, 126, 48, 6, RED, 4); text(c, 'FRITES', 325, 322, 21, SUN, 0); text(c, 'SAUCE', 325, 341, 17, PAPER, 0);
+      box(c, 432, 292, 116, 168, 4, '#7a1b14', 6); box(c, 448, 308, 84, 92, 4, '#fff3c4', 5); text(c, '24h/24', 490, 354, 22, RED, 0); striped(c, 66, 260, 508, 26, [RED, '#ffd23e'], 14); return { sign: '#c41f15', ink: '#ffe14d' };
+    },
+    bar(c, name, b) {
+      box(c, 60, 112, 520, 348, 4, '#5a2e17', 6); for (const x of [104, 270, 436]) { box(c, x, 126, 100, 54, 4, b ? '#ffcf6b' : '#ffc14d', 5); c.fillStyle = INK; c.fillRect(x + 48, 128, 4, 50); } shape(c, '#3a1c0e', [[44, 116], [84, 72], [556, 72], [596, 116]], 6); beer(c, 320, 106, 112);
+      box(c, 84, 280, 300, 150, 4, '#ffc14d', 6); c.fillStyle = '#6b3e16'; c.fillRect(88, 340, 292, 8); for (const [i, k] of [[0, '#2f9e55'], [1, '#8a3b1c'], [2, '#e8e2d5'], [3, '#2f6f9e'], [4, '#8a3b1c'], [5, '#2f9e55'], [6, '#d9a21c']]) { box(c, 102 + i * 39, 306, 18, 34, 4, k, 3); box(c, 107 + i * 39, 292, 8, 16, 2, k, 3); } box(c, 88, 394, 292, 36, 2, '#7d4320', 5); for (const x of [140, 232, 324]) beer(c, x, 394, 38);
+      box(c, 420, 280, 124, 180, 4, '#2f5a3a', 6); disc(c, 482, 334, 34, '#ffc14d', 5); disc(c, 524, 388, 6, SUN, 3); for (const x of [34, 606]) { box(c, x - 32, 376, 64, 84, 18, '#a9662f', 6); c.fillStyle = INK; c.fillRect(x - 31, 396, 62, 6); c.fillRect(x - 31, 434, 62, 6); beer(c, x, 374, 42); } return { sign: '#1f3d28', ink: '#ffd56b' };
+    },
+    palace(c, name, b) {
+      for (const [x, r] of [[140, 46], [500, 46], [320, 74]]) { c.beginPath(); c.moveTo(x - r, 116); c.bezierCurveTo(x - r * 1.35, 116 - r * .8, x - r * .3, 116 - r * 1.05, x, 116 - r * 1.5); c.bezierCurveTo(x + r * .3, 116 - r * 1.05, x + r * 1.35, 116 - r * .8, x + r, 116); c.closePath(); c.fillStyle = SUN; c.fill(); c.lineWidth = 6; c.strokeStyle = INK; c.stroke(); }
+      box(c, 60, 112, 520, 348, 4, '#fdfaf2', 6); c.fillStyle = '#18a7b5'; c.fillRect(63, 116, 514, 14); for (let i = 0; i < 12; i++) disc(c, 84 + i * 43, 154, 15, i % 2 === b ? SUN : '#18a7b5', 4);
+      for (const x of [92, 212, 428]) { c.beginPath(); c.moveTo(x, 440); c.lineTo(x, 336); c.quadraticCurveTo(x, 300, x + 50, 272); c.quadraticCurveTo(x + 100, 300, x + 100, 336); c.lineTo(x + 100, 440); c.closePath(); c.fillStyle = '#18a7b5'; c.fill(); c.lineWidth = 6; c.strokeStyle = INK; c.stroke(); }
+      for (const [x, k] of [[142, 1], [262, -1], [478, 1]]) { const y = 366 + (b ? 7 : -7) * k; disc(c, x, y, 28, '#ff8b3d', 4, 17); shape(c, '#ff8b3d', [[x - k * 22, y], [x - k * 44, y - 16], [x - k * 44, y + 16]], 4); disc(c, x + k * 13, y - 4, 4, INK); } c.fillStyle = '#8fe6ff'; for (const x of [96, 216, 432]) c.fillRect(x, 410, 92, 27);
+      box(c, 332, 296, 78, 164, 36, '#8a5a1c', 6); disc(c, 394, 388, 6, SUN, 3); palm_tree(c, 32, 460, 236); palm_tree(c, 608, 460, 236); return { sign: '#0c6f7d', ink: '#ffe08a' };
+    },
+    disco(c, name, b) {
+      const n = number(name) % 3, [one, two] = [['#ff3fa4', '#35e0ff'], ['#a6ff3d', '#b25cff'], ['#ffb52e', '#ff4a36']][n], lit = b ? one : two, other = b ? two : one;
+      for (const [a, k] of [[-.9, one], [-.3, two], [.35, one], [.95, two]]) { const t = a + (b ? .14 : -.14); c.globalAlpha = .55; shape(c, k, [[320, 60], [320 + Math.sin(t - .13) * 330, 60 - Math.cos(t - .13) * 120 + 20], [320 + Math.sin(t + .13) * 330, 60 - Math.cos(t + .13) * 120 + 20]]); c.globalAlpha = 1; }
+      box(c, 60, 108, 520, 352, 6, '#17102b', 6); c.lineWidth = 8; c.strokeStyle = lit; c.strokeRect(78, 124, 484, 330); c.fillStyle = INK; c.fillRect(317, 74, 6, 36); disc(c, 320, 56, 48, '#cfd6e6', 6); for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (Math.hypot(i - 2, j - 2) < 2.5) { c.fillStyle = [one, '#fff', two, '#8d97b0'][(i * 2 + j + b) % 4]; c.fillRect(284 + i * 15, 20 + j * 15, 12, 12); }
+      for (let i = 0; i < 9; i++) { const h = 14 + (number(name) >> i & 3) * 7 + ((i + b) % 2) * 15; c.fillStyle = i % 2 ? one : two; c.fillRect(112 + i * 47, 182 - h, 34, h); }
+      box(c, 226, 292, 188, 168, 4, '#050308', 6); c.lineWidth = 7; c.strokeStyle = other; c.strokeRect(234, 300, 172, 160); for (const [x, k] of [[278, 1], [358, -1]]) { const up = b ? 1 : -1; c.lineCap = 'round'; c.lineWidth = 11; c.strokeStyle = k > 0 ? one : two; c.beginPath(); c.moveTo(x, 372); c.lineTo(x, 414); c.lineTo(x - 15, 452); c.moveTo(x, 414); c.lineTo(x + 15, 452); c.moveTo(x - 25, 380 - up * k * 22); c.lineTo(x, 380); c.lineTo(x + 25, 380 + up * k * 22); c.stroke(); disc(c, x, 350, 14, k > 0 ? one : two); }
+      for (const k of [-1, 1]) { const x = 320 + k * 172; disc(c, x, 318, 23, '#d99a6c', 5); box(c, x - 19, 310, 38, 12, 4, INK, 0); box(c, x - 36, 342, 72, 82, 14, '#2b2b36', 5); shape(c, PAPER, [[x - 11, 344], [x + 11, 344], [x, 376]], 3); box(c, x - 28, 420, 24, 40, 2, INK, 0); box(c, x + 4, 420, 24, 40, 2, INK, 0); } return { sign: '#050308', ink: lit };
+    },
+    resto(c, name, b) {
+      box(c, 60, 104, 520, 356, 6, '#f1d9c4', 6); for (const x of [110, 270, 430]) box(c, x, 120, 100, 60, 4, '#ffe9a3', 5); disc(c, 320, 60, 46, PAPER, 6); disc(c, 320, 60, 30, '#e9e2d6', 3); box(c, 246, 12, 10, 92, 4, '#c9c4be', 4); for (const i of [-9, 9]) box(c, 251 + i - 4, 10, 8, 36, 3, '#c9c4be', 3); box(c, 384, 12, 15, 92, 7, '#c9c4be', 4);
+      box(c, 84, 296, 300, 134, 4, '#ffe9a3', 6); for (const x of [150, 310]) { shape(c, PAPER, [[x - 46, 382], [x + 46, 382], [x + 56, 428], [x - 56, 428]], 5); box(c, x - 5, 346, 10, 34, 2, PAPER, 3); disc(c, x, b ? 336 : 339, 6, '#ff7a1a', 3, 10); } box(c, 424, 296, 116, 164, 4, '#7a2b3b', 6); box(c, 440, 312, 84, 84, 4, '#ffe9a3', 5); striped(c, 66, 262, 508, 28, ['#7a2b3b', PAPER], 12); return { sign: '#7a2b3b', ink: PAPER };
+    },
+    plain(c, name) {
+      const k = ['#3b7dff', '#2f9e7a', '#b25cff', '#e3291d'][number(name) % 4]; box(c, 60, 76, 520, 384, 6, '#e6c7a0', 6); for (const x of [110, 270, 430]) box(c, x, 100, 100, 72, 4, '#9fd6e8', 5);
+      box(c, 84, 300, 300, 130, 4, '#d9f3ff', 6); for (const [x, h, f] of [[110, 52, SUN], [176, 76, k], [252, 44, '#4fd6a2'], [314, 64, '#ff9fb8']]) box(c, x, 428 - h, 50, h, 5, f, 4); box(c, 424, 300, 116, 160, 4, k, 6); box(c, 440, 316, 84, 84, 4, '#d9f3ff', 5); striped(c, 66, 262, 508, 32, [k, PAPER], 12); return { sign: k, ink: PAPER };
+    },
+  };
+  function front({ name }) { // drawn once when the turn is announced, then only shown: light for the phone
+    return [0, 1].map(b => { const pic = Object.assign(document.createElement('canvas'), { width: 640, height: 500 }), c = pic.getContext('2d'); c.translate(0, 38); const { sign, ink } = FRONTS[kindOf(name)](c, name, b); box(c, 48, 190, 544, 68, 10, sign, 6); fitted(c, name, 320, 226, 510, 50, ink); return pic; });
+  }
+  function keeper(c, kind, x, y, r, t) { // the shopkeeper, r: the size of the head
+    c.save(); c.translate(x, y + Math.sin(t * 9) * r * .05); const coat = { pizza: PAPER, kebab: '#c41f15', bar: '#2f5a3a', palace: '#fdfaf2', disco: '#17102b', resto: '#2b2522', plain: '#3b7dff' }[kind];
+    box(c, -r * 1.15, r * .8, r * 2.3, r * 2.4, r * .5, coat, 5); if (kind === 'bar' || kind === 'kebab') box(c, -r * .65, r * 1.3, r * 1.3, r * 2, r * .1, PAPER, 4); disc(c, 0, 0, r, '#e9b48a', 5);
+    for (const k of [-1, 1]) disc(c, k * r * .36, -r * .12, r * .12, INK); c.fillStyle = '#7d0f12'; c.beginPath(); c.ellipse(0, r * .55, r * .32, r * (.14 + Math.abs(Math.sin(t * 12)) * .16), 0, 0, 7); c.fill();
+    if (kind === 'pizza') { box(c, -r * .8, -r * 1.35, r * 1.6, r * .62, 4, PAPER, 5); for (const i of [-.55, 0, .55]) disc(c, r * i, -r * 1.5, r * .46, PAPER, 5); c.fillStyle = PAPER; c.fillRect(-r * .74, -r * 1.5, r * 1.48, r * .5); }
+    if (kind === 'pizza' || kind === 'kebab') for (const k of [-1, 1]) disc(c, k * r * .25, r * .27, r * .3, INK, 0, r * .12);
+    if (kind === 'kebab') { box(c, -r * .95, -r * 1.05, r * 1.9, r * .48, r * .2, '#c41f15', 5); box(c, r * 1.25, -r * .5, r * .22, r * 1.8, 4, '#dfe4ea', 4); box(c, r * 1.2, r * 1.2, r * .34, r * .7, 4, '#6b3e16', 4); }
+    if (kind === 'bar') { c.beginPath(); c.arc(0, r * .1, r * .96, .1, Math.PI - .1); c.quadraticCurveTo(0, r * .5, r * .95, r * .2); c.fillStyle = '#a8562a'; c.fill(); c.stroke(); disc(c, 0, r * .6, r * .24, '#7d0f12', 0, r * .13); beer(c, r * 1.5, r * 1.5, r * 1.5); }
+    if (kind === 'palace' || kind === 'resto') { for (const k of [-1, 1]) shape(c, RED, [[0, r * 1.15], [k * r * .5, r * .9], [k * r * .5, r * 1.4]], 4); c.beginPath(); c.arc(0, -r * .18, r, Math.PI * 1.05, Math.PI * 1.95); c.closePath(); c.fillStyle = '#2b2522'; c.fill(); c.stroke(); }
+    if (kind === 'disco') { box(c, -r * .8, -r * .34, r * 1.6, r * .42, r * .1, INK, 0); c.beginPath(); c.arc(0, -r * .1, r * 1.12, Math.PI, 0); c.lineWidth = r * .18; c.strokeStyle = '#ff3fa4'; c.stroke(); for (const k of [-1, 1]) box(c, k * r * 1.08 - r * .2, -r * .3, r * .4, r * .7, r * .15, '#ff3fa4', 4); }
+    if (kind === 'plain') { c.beginPath(); c.arc(0, -r * .15, r, Math.PI, 0); c.closePath(); c.fillStyle = '#6b3e16'; c.fill(); c.stroke(); }
+    c.restore();
+  }
+
   function flash(words) { const s = document.createElement('span'); s.textContent = words; $('flash').replaceChildren(s); }
 
   // Where the hand or the face is on the screen now: the picture is already a little old, so the movement is carried on
@@ -274,6 +394,118 @@ const Play = (() => {
         },
       };
     },
+    // d: how far ahead a thing is, 0 at the car. x: -1, 0 or 1 for the three lanes. A row: what comes at one distance, lanes: those it blocks
+    drive(s, me, pack) {
+      const FAR = 14, near = d => 3 / (3 + Math.max(d, -1.5)), CRY = { cones: 'Les travaux !', lights: 'Feu rouge !', granny: 'Pardon madame !', tram: 'Ding ding !' }, ODDLY = ['Meuh !', 'Le bain est prêt !', 'Pause canapé !'], PLEA = ['Tu m’emmènes ?', 'Allô ?', 'Sérieux ?', 'Je t’ai vu !', 'Je le dis à maman !'];
+      const pace = () => Math.min(6, 3.3 + s.t * .045) * (1 - s.slow * .5), stage = () => s.score < 90 ? 0 : s.score < 200 ? 1 : 2, hard = k => k === 'lights' || k === 'tram';
+      const fresh = () => Object.assign(s, { lane: 0, x: 0, gone: 0, list: [], turn: null, swing: null, crash: null, lives: 3, safe: 0, slow: 0, known: [], free: 0, next: 0, plan: 'cones', corner: 42, turns: 0, rides: 0, ride: 20 });
+      Object.assign(s, { far: 0, armed: true, side: 0, tried: [], bag: [], lit: 0 }); fresh();
+      // How far to lean, in widths of the face. Less when the head would leave the picture
+      const reach = side => clamp(((side > 0 ? 1 - s.zero.x : s.zero.x) - .04) / s.zero.w - .5, .22, .4);
+      const lean = () => { const side = Math.sign(me.lean); return side && Math.abs(me.lean) > reach(side) ? side : 0; }, middle = () => Math.abs(me.lean) < reach(Math.sign(me.lean) || 1) / 2;
+      const pick = () => { // a new one comes alone the first time
+        const all = [['cones', 0], ['lights', 18], ['granny', 45], ['tram', 75], ['odd', 200]].filter(([, from]) => s.score >= from).map(([k]) => k), news = all.find(k => !s.known.includes(k));
+        if (news) return news;
+        const at = stage(), many = at === 2 ? ['odd', 'odd', 'odd', 'granny', 'lights', 'tram', 'cones'] : at === 1 ? ['cones', 'cones', 'cones', 'lights', 'tram', 'granny'] : ['cones', 'lights', 'lights', 'granny', 'tram'];
+        return many.filter(k => all.includes(k))[Math.floor(Math.random() * many.filter(k => all.includes(k)).length)];
+      };
+      const gap = () => pace() * (Math.max(1.2, 1.95 - s.t * .01) + rnd(0, .4) + (hard(s.plan) || stage() ? .4 : 0) + (s.known.includes(s.plan) ? 0 : .7)); // enough to lean, come back and lean again
+      function add(d) {
+        const kind = s.plan, first = !s.known.includes(kind), lanes = [-1, 0, 1], two = hard(kind) || !first && stage() > 0 && kind !== 'granny' && Math.random() < .55;
+        const aimed = Math.random() < .85, may = lanes.filter(l => (kind !== 'tram' || l) && !(aimed && l === s.lane)), free = may[Math.floor(Math.random() * may.length)]; // always one free lane, and mostly not the one where the car is: who does not move does not go far
+        const row = { kind, d, free, way: Math.random() < .5 ? 1 : -1, what: Math.floor(Math.random() * 3), lanes: two ? lanes.filter(l => l !== free) : [aimed ? s.lane : Math.floor(rnd(-1, 2))] };
+        if (kind === 'tram') { row.way = -free; noise('bell'); flash('Ding ding !'); }
+        if (first) s.known.push(kind);
+        s.list.push(row); s.plan = pick(); s.next = gap();
+      }
+      function shopAhead() {
+        if (!s.bag.length) { s.bag = [...shops].sort(() => Math.random() - .5); if (s.bag.length > 1 && s.bag.at(-1) === s.shop) s.bag.reverse(); }
+        s.shop = s.bag.pop(); const side = Math.random() < .5 ? -1 : 1;
+        s.turn = { d: FAR + pace() * 1.2, side, hold: 0, ok: false, shop: s.shop, pics: front(s.shop) }; flash(side > 0 ? 'Tourne à droite !' : 'Tourne à gauche !'); noise('beep');
+      }
+      const after = () => { s.turn = null; s.list = []; s.lane = s.x = 0; s.armed = false; s.side = 0; s.turns++; s.corner = s.gone + Math.max(26, 50 - s.turns * 5) + rnd(0, 8); s.plan = pick(); add(Math.max(8, pace() * 2.4)); }; // the next straight road
+      const open = () => s.turn && !s.swing && !s.crash && !s.list.some(o => o.d > -.3); // the moment when a lean is a turn
+      const lost = words => { s.lives--; s.slow = 1; noise('hit'); navigator.vibrate?.(150); if (words) flash(words); };
+
+      // ---- The picture ----
+      const at = (x, d, X, H) => { const q = near(d), u = Math.min(X * .31, H * .5) * q; return [X / 2 + (x - s.x * .35) * u, H * .34 + H * .61 * q, u]; };
+      function street(X, H, end, turn) { // the sky, the houses and the road, until the distance end
+        const now = stage(), sky = ['#8fd8f0', '#f6c98b', '#c9a2ff'][now], top = H * .34, P = (x, d) => at(x, d, X, H).slice(0, 2);
+        g.fillStyle = sky; g.fillRect(-X, 0, X * 3, H); disc(g, X * .8, H * .17, H * .07, now === 2 ? '#ff9fc4' : SUN); g.fillStyle = ['#7cc47f', '#b9a37c', '#ff9fc4'][now]; g.fillRect(-X, top, X * 3, H); if (!turn) { g.save(); if (now === 2) { g.translate(X / 2, top - H * .2); g.rotate(Math.PI); perron(g, 0, 0, H * .2); } else perron(g, X / 2, top + 3, H * .2); g.restore(); }
+        const e = Math.min(end, 40);
+        shape(g, '#cfc6b8', [P(-1.85, e), P(1.85, e), P(1.85, -1.4), P(-1.85, -1.4)]); shape(g, '#4b4a52', [P(-1.5, e), P(1.5, e), P(1.5, -1.4), P(-1.5, -1.4)]);
+        g.fillStyle = PAPER; for (const x of [-.5, .5]) for (let d = 14 - s.far % 2; d > -2; d -= 2) if (d + .9 < e) { const [a, b, u] = at(x, d, X, H), [m, n, v] = at(x, d + .9, X, H); g.beginPath(); g.moveTo(a - u * .03, b); g.lineTo(a + u * .03, b); g.lineTo(m + v * .03, n); g.lineTo(m - v * .03, n); g.fill(); }
+        const first = Math.floor(s.far / 2.4); for (let i = first + 6; i >= first; i--) { const d = i * 2.4 - s.far + .6; if (d > e - .5) continue; for (const k of [-1, 1]) { const [x, y, u] = at(k * 2.75, d, X, H), h = u * (1.7 + (i * 7 + k + 1) % 4 * .28), w = u * 1.6; if (x + k * -w / 2 > X || x + w / 2 < 0) continue; const l = Math.max(1.5, u * .03), c = [['#c4593f', '#e0a95c', '#a8482f', '#d9c3a0'], ['#b06a4a', '#c9a777', '#8f6a52', '#d9c3a0'], ['#4fd6a2', '#ffcf4d', '#ff7fa8', '#6fb8ff']][now][(i * 3 + k + 1) % 4]; box(g, x - w / 2, y - h, w, h, 1, c, l); shape(g, '#5b4a52', [[x - w * .54, y - h], [x, y - h - u * .5], [x + w * .54, y - h]], l); g.fillStyle = '#d9f3ff'; for (const a of [-.3, .08]) for (const b of [.2, .55]) g.fillRect(x + w * a, y - h * (1 - b), w * .22, h * .2); } }
+      }
+      function corner(X, H) { // the road that crosses, and the shop in front
+        const { d, pics, side, ok: good } = s.turn, [x, y, u] = at(0, d, X, H), [, back, v] = at(0, d + 1, X, H);
+        g.fillStyle = '#a8705a'; g.fillRect(-X, back - v * 1.9, X * 3, v * 1.9); g.fillStyle = INK; g.fillRect(-X, back - v * 1.9 - 3, X * 3, 4); g.fillStyle = '#4b4a52'; g.fillRect(-X, back, X * 3, y - back); g.fillStyle = '#cfc6b8'; g.fillRect(-X, back - 2, X * 3, Math.max(3, v * .12));
+        const w = v * 4, h = w * 500 / 640; g.drawImage(pics[Math.floor(s.all * 4) % 2], X / 2 - s.x * .35 * v - w / 2, back - h * .995, w, h);
+        if (s.crash) return;
+        const r = Math.min(X * .11, H * .13), ax = X / 2 + side * X * .36, ay = H * .78, k = good ? '#3dff7a' : Math.sin(s.all * 12) > -.3 ? SUN : PAPER, push = Math.sin(s.all * 9) * r * .12 * side;
+        disc(g, ax, ay, r * 1.06, INK); if (s.turn.hold) { g.beginPath(); g.arc(ax, ay, r * 1.02, -1.57, -1.57 + 6.28 * Math.min(1, s.turn.hold / .5)); g.lineWidth = r * .16; g.strokeStyle = '#3dff7a'; g.stroke(); }
+        shape(g, k, [[-.62, -.2], [.02, -.2], [.02, -.56], [.72, 0], [.02, .56], [.02, .2], [-.62, .2]].map(([a, b]) => [ax + push + a * r * side, ay + b * r]), 3);
+      }
+      function thing(o, X, H) {
+        if (o.kind === 'hitch') { const [x, y, u] = at(o.x, o.d, X, H); box(g, x - u * .17, y - u * .62, u * .34, u * .62, u * .1, '#ff7fa8', Math.max(1.5, u * .03)); const way = -Math.sign(o.x); g.lineCap = 'round'; for (const [w, k] of [[.16, INK], [.1, '#f0b48c']]) { g.beginPath(); g.moveTo(x + way * u * .12, y - u * .5); g.lineTo(x + way * u * .42, y - u * .62); g.lineTo(x + way * u * .42, y - u * .78); g.lineWidth = u * w; g.strokeStyle = k; g.stroke(); } put(g, pack.catch.pic, x, y - u * .92, u * .78, Math.sin(s.all * 4) * .08); if (u > 20 && o.d > 0) { const px = clamp(u * .28, 13, 24); g.font = `400 ${px}px "Bagel Fat One",Impact,sans-serif`; const w = g.measureText(o.says).width / 2 + 10; text(g, o.says, clamp(x, w, X - w), y - u * 1.45, px, PAPER, 4); } return; }
+        const draw = (x, y, u, lane) => { if (o.kind === 'cones') { if (o.what) for (const k of [-.3, 0, .3]) cone(g, x + k * u, y, u); else barrier(g, x, y, u); } else if (o.kind === 'granny') granny(g, x, y, u * 1.05, s.all, o.way); else if (o.kind === 'odd') ODD[(o.what + lane + 1) % 3](g, x, y, u * 1.05, s.all); };
+        const thrown = (x, y, u, f) => { if (!o.hit) return f(x, y, u); g.save(); g.translate(x + o.away * o.hit * X * .9, y - Math.sin(Math.min(1, o.hit * 1.2) * Math.PI) * H * .5); g.rotate(o.away * o.hit * 7); f(0, u * .4, u); g.restore(); };
+        if (o.kind === 'lights') { const [a, b, u] = at(-1.5, o.d, X, H), [c] = at(1.5, o.d, X, H), l = Math.max(2, u * .05); g.fillStyle = INK; g.fillRect(a, b - u * 2.02, c - a, l * 1.5); for (const x of [a, c]) g.fillRect(x - l / 2, b - u * 2.02, l, u * 2.02); for (const k of [-1, 0, 1]) { const [x, y] = at(k, o.d, X, H); if (k === o.free) signal(g, x, y, u, true); else thrown(x, y, u, (m, n) => signal(g, m, n, u, false)); } return; }
+        if (o.kind === 'tram') { const [, y, u] = at(0, o.d, X, H), slide = clamp((o.d - 7.5) / 5, 0, 1) * 4, [x] = at(o.way * (.5 + slide), o.d, X, H); g.fillStyle = '#8b8580'; for (const k of [.06, -.05]) g.fillRect(-X, y - u * k, X * 3, Math.max(1.5, u * .03)); thrown(x, y, u, (m, n) => tram(g, m, n, u, o.way)); return; }
+        for (const lane of o.lanes) { const [x, y, u] = at(o.kind === 'granny' ? walk(o) : lane, o.d, X, H); thrown(x, y, u, (m, n, v) => draw(m, n, v, lane)); }
+      }
+      const walk = o => o.lanes[0] - o.way * o.d * .085; // the granny is in her lane when the car arrives
+      function window_broken(X, H) { // the car in the shop
+        const t = s.crash.t, x = X / 2, y = H * .93, u = Math.min(X * .27, H * .42), jolt = Math.max(0, 1 - t * 3) * 9 * Math.sin(t * 90);
+        shape(g, '#1b1210', Array.from({ length: 18 }, (_, i) => { const a = i / 18 * 6.28, r = u * (i % 2 ? .72 : 1.12); return [x + Math.cos(a) * r, y - u * .55 + Math.sin(a) * r * .85]; }), 5); car(g, pack.run.pic, x + jolt, y, u, s.all, .25);
+        for (let i = 0; i < 9; i++) { const a = i * 2.4, r = u * (.5 + t * 2.2), sx = x + Math.cos(a) * r, sy = y - u * .5 + Math.sin(a) * r * .6 + t * t * H * .5; shape(g, '#d9f3ff', [[sx, sy - 11], [sx + 9, sy + 6], [sx - 8, sy + 4]], 2); }
+        const r = Math.min(X * .075, H * .075), kx = X * .84, ky = H - r * 2.1; if (t > .25) { keeper(g, kindOf(s.turn.shop.name), kx, ky, r, s.all); bubble(g, s.turn.shop.says, X * .95, H * .17, X * .9, Math.min(27, X * .063), [kx, ky - r * 2.1]); }
+      }
+      function steering(X, Y) { // over the camera: shoulders that lean, a wheel that turns, a mark on each side
+        const z = place({ ...s.zero, vx: 0, vy: 0 }, X, Y), w = z.w, a = clamp(me.sway, -.8, .8), on = lean(), y = Math.min(Y - 104, me.y + w * .98), pull = s.turn && open() ? s.turn.side : 0;
+        for (const k of [-1, 1]) { const r = clamp(w * .2, 20, 32), x = clamp(z.x + k * (reach(k) + .56) * w, r + 8, X - r - 8), lit = on === k, want = pull === k || s.phase === 'try' && s.want === k; disc(g, x, z.y, r * (lit ? 1.25 : want ? 1.05 + Math.sin(s.all * 10) * .12 : 1), lit ? '#3dff7a' : want ? SUN : '#1c120c99', 5); shape(g, lit || want ? INK : PAPER, [[x - k * r * .35, z.y - r * .5], [x + k * r * .5, z.y], [x - k * r * .35, z.y + r * .5]]); }
+        g.save(); g.translate(me.x, y); g.rotate(a * .45); g.lineCap = g.lineJoin = 'round'; for (const [n, k] of [[20, INK], [10, on ? '#3dff7a' : PAPER]]) { g.beginPath(); g.moveTo(-w * 1.02, w * .3); g.quadraticCurveTo(-w * .95, 0, -w * .5, 0); g.lineTo(w * .5, 0); g.quadraticCurveTo(w * .95, 0, w * 1.02, w * .3); g.lineWidth = n; g.strokeStyle = k; g.stroke(); }
+        g.rotate(a * 2.2); const r = clamp(w * .27, 24, 44); disc(g, 0, 0, r + 5, INK); for (const [n, k] of [[13, INK], [8, on ? '#3dff7a' : SUN]]) { g.lineWidth = n; g.strokeStyle = k; g.beginPath(); g.arc(0, 0, r - 3, 0, 7); for (const q of [0, 2.1, 4.2]) { g.moveTo(0, 0); g.lineTo(Math.cos(q + .52) * (r - 3), Math.sin(q + .52) * (r - 3)); } g.stroke(); } g.restore();
+      }
+
+      return {
+        ready() { fresh(); s.armed = false; },
+        step(dt, real) {
+          const now = lean(); if (middle() || now && now === -s.side) s.armed = true;
+          const turning = real && open();
+          if (now && s.armed && !turning && !s.swing && !s.crash) { s.armed = false; s.side = now; const was = s.lane; s.lane = clamp(s.lane + now, -1, 1); if (s.lane !== was) noise('jump'); if (!real && !s.tried.includes(now)) s.tried.push(now); }
+          s.x += (s.lane - s.x) * (1 - Math.exp(-dt * 13)); s.safe = Math.max(0, s.safe - dt); s.slow = Math.max(0, s.slow - dt * .8);
+          if (!real) { s.far += dt * 3; s.want = s.tried.includes(1) ? s.tried.includes(-1) ? 0 : -1 : 1; if (s.tried.length === 2 && middle()) s.done = true; return; }
+          if (s.crash) { if ((s.crash.t += dt) > 1.7) { if (s.lives <= 0) { s.over = true; return; } s.swing = { t: .5, side: s.turn.side, half: true }; s.crash = null; s.safe = 1.5; after(); } return; }
+          if (s.swing) { s.swing.t += dt / .75; if (s.swing.t >= .5 && !s.swing.half) { s.swing.half = true; after(); } if (s.swing.t >= 1) s.swing = null; return; }
+          const v = s.turn ? Math.min(pace(), 4.6) : pace(); s.far += v * dt; s.gone += v * dt; s.score = Math.floor(s.gone * 1.6);
+          for (const o of s.list) { o.d -= v * dt; if (o.hit) o.hit += dt; }
+          s.list = s.list.filter(o => o.d > -1.4 && !(o.hit > 1));
+          for (const o of s.list) if (o.kind !== 'hitch' && !o.hit && !s.safe && o.d < .25 && o.d > -.3 && (o.kind === 'granny' ? Math.abs(walk(o) - s.x) < .6 : o.lanes.some(l => Math.abs(l - s.x) < .55))) { o.hit = .01; o.away = s.x > 0 ? -1 : 1; s.safe = 1.5; lost(CRY[o.kind] ?? ODDLY[(o.what + Math.round(s.x) + 1) % 3]); if (s.lives <= 0) { s.over = true; return; } }
+          if (s.turn) {
+            s.turn.d -= v * dt;
+            if (turning) { s.lane = 0; if (!s.turn.ok) { s.turn.hold = now === s.turn.side ? s.turn.hold + dt : Math.max(0, s.turn.hold - dt * 2); if (s.turn.hold >= .5) { s.turn.ok = true; noise('good'); flash('Bien joué !'); } } }
+            if (s.turn.ok && s.turn.d < 1.6) { s.swing = { t: 0, side: s.turn.side, half: false }; noise('gone'); } else if (s.turn.d < .2) { s.crash = { t: 0 }; lost(''); $('flash').replaceChildren(); }
+          } else if ((s.next -= v * dt) < 0) { if (s.gone > s.corner) shopAhead(); else add(FAR); }
+          if (!s.turn && s.gone > s.ride) { s.list.push({ kind: 'hitch', d: FAR, x: Math.random() < .5 ? -1.72 : 1.72, says: PLEA[Math.min(s.rides++, PLEA.length - 1)] }); s.ride = s.gone + rnd(38, 55); }
+        },
+        hint: () => s.phase === 'try' ? !s.armed && !middle() ? 'Reviens au milieu' : s.want === 1 ? 'Penche-toi à droite' : s.want === -1 ? 'Penche-toi à gauche' : 'Reviens au milieu' : s.crash || s.swing ? '' : open() ? s.turn.ok ? 'Reviens au milieu' : s.turn.side > 0 ? 'Tourne à droite, tiens bon !' : 'Tourne à gauche, tiens bon !' : s.score < 50 ? 'Penche-toi pour changer de file' : '',
+        draw(X, Y) {
+          const H = Y * top; g.save(); g.beginPath(); g.rect(0, 0, X, H); g.clip();
+          const w = s.swing, e = w ? w.t < .5 ? (w.t * 2) ** 2 : (2 - w.t * 2) ** 2 : 0; g.save();
+          if (w) { g.fillStyle = '#4b4a52'; g.fillRect(0, 0, X, H); g.translate((w.t < .5 ? -1 : 1) * w.side * X * 1.1 * e, 0); } else if (s.slow > .6) g.translate(Math.sin(s.all * 70) * 5, 0);
+          street(X, H, s.turn ? s.turn.d : 40, !!s.turn); if (s.turn) corner(X, H);
+          const rows = [...s.list].sort((a, b) => b.d - a.d); for (const o of rows) if (o.d >= 0) thing(o, X, H);
+          g.restore();
+          if (w) { g.fillStyle = '#ffffff66'; for (let i = 0; i < 9; i++) g.fillRect((i * 97 + s.all * 900) % (X * 1.4) - X * .3, H * (.08 + i * .09), X * .34, 4); }
+          if (s.crash) window_broken(X, H); else if (!s.safe || Math.floor(s.all * 12) % 2) { const [x, y, u] = at(s.x, 0, X, H); car(g, pack.run.pic, x, y - Math.abs(Math.sin(s.far * 2.2)) * u * .025, u * .95, s.all, clamp((s.lane - s.x) * 1.3 + (w ? w.side * 1.2 : 0), -1.3, 1.3)); }
+          for (const o of rows) if (o.d < 0) thing(o, X, H);
+          g.restore(); g.fillStyle = INK; g.fillRect(0, H - 4, X, 9);
+          for (let i = 0; i < 3; i++) { g.globalAlpha = i < s.lives ? 1 : .25; heart(g, X / 2 + 40 - i * 34, 36, 11); g.globalAlpha = 1; }
+          if (me.on && s.zero) steering(X, Y);
+        },
+      };
+    },
     dive(s, me, pack) { // y: from 0 at the surface to 1 on the sand
       Object.assign(s, { y: .45, v: 0, air: 1, far: 0, gone: 0, extra: 0, list: [], food: [], next: 1.2, treat: 4, lives: 3, safe: 0, slow: 0, puffs: [], sip: 0, n: 0 });
       const at = .3, pace = () => Math.min(1.25, .5 + s.t * .011) * (1 - s.slow * .4), CRY = ['Croc !', 'Miam !', 'Aïe, mes fesses !'];
@@ -324,13 +556,14 @@ const Play = (() => {
 
   // What the games share: the hand or the face in the circle, one try, 3, 2, 1, then the game
   function start(id, pack, learnt) {
-    const { hand } = GAMES[id], f = hand ? See.hand : See.face, me = { on: false, x: 0, y: 0, w: 1, X: 1, Y: 1, grip: 1, shut: false, closed: false, agape: false, wide: false, armed: true };
+    const { hand } = GAMES[id], f = hand ? See.hand : See.face, me = { on: false, x: 0, y: 0, w: 1, X: 1, Y: 1, grip: 1, shut: false, closed: false, agape: false, wide: false, armed: true, lean: 0, sway: 0 };
     const s = { id, phase: 'find', score: 0, over: false, done: false, t: 0, all: 0, still: 0, wait: 0, zero: null }, game = RULES[id](s, me, pack);
     const look = dt => {
       me.X = canvas.clientWidth; me.Y = canvas.clientHeight; const to = place(f, me.X, me.Y), soft = me.on ? 1 - Math.exp(-dt / .025) : 1; me.on = f.on; for (const i of ['x', 'y', 'w']) me[i] += (to[i] - me[i]) * soft;
       me.closed = me.wide = false;
       if (hand) { me.grip = f.open; if (!me.shut && f.open < .35) me.shut = me.closed = true; else if (f.open > .55) me.shut = false; }
-      else { // a mouth that is opening or closing fast is enough, without waiting for the end of the movement
+      else { // how far the head moved to the side, in widths of the face, with a little of its tilt. Then the mouth: one that is opening or closing fast is enough, without waiting for the end of the movement
+        if (s.zero) { const on = clamp((performance.now() - f.shot) / 1000, 0, .14) * .7; me.lean = (f.x + f.vx * on - s.zero.x) / s.zero.w + (f.tilt - s.zero.tilt) / 60; me.sway += (me.lean - me.sway) * soft; }
         const o = f.open - (s.zero?.open ?? 0);
         if (o < .04) me.armed = true;
         if (me.armed && (o > .055 || o > .03 && f.vo > .6)) { me.agape = me.wide = true; me.armed = false; } else if (o < .04 || f.vo < -1) me.agape = false;
@@ -371,6 +604,12 @@ const Play = (() => {
     c.clearRect(0, 0, 320, 240);
     if (id === 'vote') { const k = t % 3 / 3, hold = k > .25 && k < .75, m = clamp((k - .3) / .35, 0, 1), y = 190 - m * 112; urn(c, 160, 62, 130, pack.vote); for (const i of [-1, 1]) envelope(c, 160 + i * 62, 206, 72, i * .12, pack.vote); if (k < .25) envelope(c, 160, 206, 72, 0, pack.vote); else if (hold) envelope(c, 160, y - 16, 72, 0, pack.vote); glove(c, 176, k < .75 ? y + 20 : 98, 24, hold ? .25 : 1); }
     else if (id === 'catch') { const k = t % 2.2 / 2.2, got = k > .55, x = got ? 200 : 60 + k / .55 * 140, y = got ? 106 : 106 - Math.sin(k / .55 * Math.PI) * 40; put(c, pack.catch.pic, x, y, got ? 96 : 120, 0); glove(c, 208, got ? 126 : 160, 36, got ? .25 : 1); }
+    else if (id === 'drive') {
+      const k = t % 3 / 3, a = k < .12 ? 0 : k < .4 ? 1 : k < .62 ? 0 : k < .9 ? -1 : 0, x = 95 + a * 46;
+      c.save(); c.beginPath(); c.rect(0, 0, 190, 240); c.clip(); c.fillStyle = '#8fd8f0'; c.fillRect(0, 0, 190, 90); c.fillStyle = '#7cc47f'; c.fillRect(0, 84, 190, 160); shape(c, '#4b4a52', [[88, 84], [102, 84], [210, 240], [-20, 240]]); c.fillStyle = PAPER; for (const m of [-1, 1]) for (let i = 0; i < 4; i++) { const q = (i + t * 1.6 % 1) / 4, y = 84 + q * q * 156; c.fillRect(95 + m * (3 + q * q * 36) - 1, y, 3, 6 + q * 14); }
+      const q = (k * 2 + .4) % 1, lane = k < .3 || k > .8 ? 0 : 1; cone(c, 95 + lane * (8 + q * q * 48), 90 + q * q * 140, 14 + q * q * 44); car(c, pack.run.pic, x, 226, 78, t, a); c.restore();
+      c.fillStyle = INK; c.fillRect(190, 0, 5, 240); c.save(); c.translate(256, 210); c.rotate(a * .3); c.lineCap = c.lineJoin = 'round'; for (const [w, ink] of [[20, INK], [11, a ? '#3dff7a' : PAPER]]) { c.beginPath(); c.moveTo(-42, 4); c.quadraticCurveTo(-40, -52, 0, -52); c.quadraticCurveTo(40, -52, 42, 4); c.lineWidth = w; c.strokeStyle = ink; c.stroke(); } disc(c, 0, -104, 34, PAPER, 5); for (const e of [-12, 12]) disc(c, e, -110, 4, INK); c.beginPath(); c.arc(0, -98, 12, .3, 2.84); c.lineWidth = 4; c.stroke(); c.rotate(a * .9); c.beginPath(); c.arc(0, -26, 20, 0, 7); c.moveTo(-20, -26); c.lineTo(20, -26); for (const [w, ink] of [[15, INK], [7, SUN]]) { c.lineWidth = w; c.strokeStyle = ink; c.stroke(); } c.restore();
+    }
     else {
       const dive = id === 'dive', night = id === 'zombie', k = t % 2 / 2, up = clamp(Math.sin((k - .3) / .5 * Math.PI), 0, 1) * (k > .3 && k < .8 ? 1 : 0), open = dive ? k < .5 : k > .28 && k < .55;
       c.save(); c.beginPath(); c.rect(0, 0, 190, 240); c.clip();
@@ -437,5 +676,5 @@ const Play = (() => {
     }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) close(); });
-  return { GAMES, open, run, noise, envelope, runner, diver, zombied, get engine() { return engine; }, get numbers() { return numbers; } };
+  return { GAMES, open, run, noise, envelope, runner, diver, car, zombied, get engine() { return engine; }, get numbers() { return numbers; } };
 })();

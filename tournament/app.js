@@ -1,5 +1,5 @@
 {
-const KEY = 'ce-soir-1', ORDER = ['vote', 'catch', 'run', 'dive', 'zombie'], ASIDE = ['dive'], NAME = 18, MOST = 9999;
+const KEY = 'ce-soir-1', ORDER = ['vote', 'catch', 'run', 'dive', 'zombie', 'drive'], ASIDE = ['dive'], NAME = 18, MOST = 9999;
 const $ = id => document.getElementById(id), page = $('page'), toast = $('toast').firstElementChild;
 const code = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
 const words = (x, most) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, most) : '';
@@ -38,7 +38,7 @@ async function unlock() {
   found.fries = await Art.sticker(Art.url('frites'));
   return found;
 }
-const title = id => ({ vote: `Votez ${pack.vote}`, catch: `Attrape ${pack.catch.name}`, run: `Cours ${pack.run.name}`, dive: `Plonge ${pack.run.name}`, zombie: `Cours ${pack.run.name} zombie` })[id];
+const title = id => ({ vote: `Votez ${pack.vote}`, catch: `Attrape ${pack.catch.name}`, run: `Cours ${pack.run.name}`, dive: `Plonge ${pack.run.name}`, zombie: `Cours ${pack.run.name} zombie`, drive: 'J’arrive dans 5 minutes' })[id];
 const shown = (id, n) => `${n}${Play.GAMES[id].unit}`;
 
 // ---- The ranking. The best of each game has 100 points, the others their share ----
@@ -86,7 +86,7 @@ const share = () => { if (guest) link?.send({ t: 'scores', round: P.round, list:
 // ---- Screens ----
 function picture(id) {
   const c = el('canvas', { width: 220, height: 220 }), g = c.getContext('2d');
-  if (id === 'vote') { document.fonts.load('28px "Bagel Fat One"', pack.vote).catch(() => {}).then(() => { Play.envelope(g, 100, 86, 150, -.16, pack.vote); Play.envelope(g, 120, 140, 150, .1, pack.vote); }); } else if (id === 'catch') g.drawImage(pack.catch.pic, 0, 0, 220, 220); else if (id !== 'dive') Play.runner(g, id === 'run' ? pack.run.pic : pack.zombie, id === 'run' ? 104 : 84, 214, 228, .9, false, id === 'zombie'); else Play.diver(g, pack.run.pic, 138, 100, 116, 1.3, -.32);
+  if (id === 'vote') { document.fonts.load('28px "Bagel Fat One"', pack.vote).catch(() => {}).then(() => { Play.envelope(g, 100, 86, 150, -.16, pack.vote); Play.envelope(g, 120, 140, 150, .1, pack.vote); }); } else if (id === 'catch') g.drawImage(pack.catch.pic, 0, 0, 220, 220); else if (id === 'drive') Play.car(g, pack.run.pic, 110, 212, 172, 1.2, .5); else if (id !== 'dive') Play.runner(g, id === 'run' ? pack.run.pic : pack.zombie, id === 'run' ? 104 : 84, 214, 228, .9, false, id === 'zombie'); else Play.diver(g, pack.run.pic, 138, 100, 116, 1.3, -.32);
   c.setAttribute('aria-hidden', 'true');
   return c;
 }

@@ -3,7 +3,7 @@
 const See = (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0', SIZES = { wasm: 13793926, face: 3758596, hand: 7819105 }, CHIP = /[?&]gpu\b/.test(location.search) ? 'GPU' : 'CPU';
   // at: last seen. shot: when that picture was taken. vx, vy, vo: how fast it moves and opens, per second
-  const blank = () => ({ on: false, x: .5, y: .5, w: .3, open: 0, at: 0, shot: 0, vx: 0, vy: 0, vo: 0 });
+  const blank = () => ({ on: false, x: .5, y: .5, w: .3, tilt: 0, open: 0, at: 0, shot: 0, vx: 0, vy: 0, vo: 0 });
   const face = blank(), hand = { ...blank(), open: 1 }, stats = { rate: 0, lag: 0 }, brains = {}, loading = {};
   let warm = null, got = 0, all = 1, turn = 0;
 
@@ -60,7 +60,7 @@ const See = (() => {
   // Where things are in one picture, from 0 to 1. The picture is turned like a mirror
   function read({ flat }, w, h) {
     const p = i => ({ x: (1 - flat[i].x) * w, y: flat[i].y * h }), left = p(454), right = p(234), top = p(10), chin = p(152), wide = Math.hypot(left.x - right.x, left.y - right.y), high = Math.hypot(chin.x - top.x, chin.y - top.y), up = p(13), low = p(14);
-    return { x: (left.x + right.x) / 2 / w, y: (top.y + chin.y) / 2 / h, w: Math.max(wide, high * .72) / w, open: Math.hypot(low.x - up.x, low.y - up.y) / high };
+    return { x: (left.x + right.x) / 2 / w, y: (top.y + chin.y) / 2 / h, w: Math.max(wide, high * .72) / w, tilt: Math.atan2(right.y - left.y, right.x - left.x) * 180 / Math.PI, open: Math.hypot(low.x - up.x, low.y - up.y) / high };
   }
   // The palm: its middle and its size. Open: is the tip of each finger further from the wrist than its middle joint? Flat and in depth, so that a hand that points at the camera is read well too
   function grip({ flat, deep }, w, h) {
